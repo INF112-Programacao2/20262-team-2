@@ -1,8 +1,7 @@
 CXX = g++
-CXXFLAGS = -Wall -Wextra -std=c++17 -Iinclude -Isrc -I.
+CXXFLAGS = -Wall -Wextra -std=c++17 -I. -Iinclude -Iinclude/filtros -Isrc -Isrc/filtros
 
-# Captura AUTOMATICAMENTE todos os .cpp dentro de src/ (incluindo o main.cpp)
-SRCS = $(wildcard *.cpp) $(wildcard src/*.cpp)
+SRCS = $(wildcard *.cpp) $(wildcard src/*.cpp) $(wildcard src/filtros/*.cpp)
 OBJS = $(SRCS:.cpp=.o)
 
 TARGET = processador_audio
