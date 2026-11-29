@@ -10,7 +10,7 @@ CadeiaFiltros :: CadeiaFiltros(uint32_t capacidade_inicial)
     if (capacidade == 0) {
         capacidade = 1;
     }
-    
+
     //trava de segurança, impede que o usuário encadeie mais de 64 filtros
     if (capacidade > capacidade_max_filtros){
         capacidade = capacidade_max_filtros;
@@ -52,14 +52,14 @@ bool CadeiaFiltros::adicionar_filtro(std::unique_ptr<FiltroAudio> filtro){
     if(filtro == nullptr){
         return false;
     }
-    
+
     //trava de segurança
     if(quantidade >= capacidade_max_filtros){
         std::cerr << "Alerta: Limite máximo de filtros (" << capacidade_max_filtros << ") atingida!";
         return false;
     }
 
-    //se precisar de mais espaço 
+    //se precisar de mais espaço
     if(quantidade >= capacidade){
         redimensionar();
     }
@@ -78,9 +78,9 @@ bool CadeiaFiltros::remover_filtro(uint32_t indice) {
     std::unique_ptr<FiltroAudio> removido = std::move(filtros[indice]);
 
     //desloca os filtros seguintes pra tras
-    for (uint32_t i = indice; i + 1 < quantidade; i++) 
+    for (uint32_t i = indice; i + 1 < quantidade; i++)
         filtros[i] = std::move(filtros[i + 1]);
-    
+
     quantidade--;
     return true;
 }
@@ -116,6 +116,10 @@ FiltroAudio *CadeiaFiltros::get_filtro(uint32_t indice) const {
     return filtros[indice].get();
 }
 
+uint32_t CadeiaFiltros::get_quantidade() const {
+    return quantidade;
+}
+
 //analisa se o vetor da cadeia não está vazio e chama o método processar da classe do objeto no indice atual, ou seja, aplica filtros de forma encadeada
 void CadeiaFiltros::processar(DadosAudio &audio){
     for(uint32_t i =0; i < quantidade; i++){
@@ -125,5 +129,3 @@ void CadeiaFiltros::processar(DadosAudio &audio){
     }
 
 }
-
-

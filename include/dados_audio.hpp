@@ -22,7 +22,8 @@ public:
     ~DadosAudio();
 
     //Getter array dinâmico
-    int16_t* get_audio(); 
+    int16_t* get_audio();
+    const int16_t* get_audio() const;
     //Getter quantidade de elementos do array
     uint32_t get_num_amostras() const;
     //Getters que retornam o objeto cabecalhowav, assim pra utilizar um dado do cabecalho basta chamar o getter e colocar .variavel

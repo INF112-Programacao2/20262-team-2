@@ -21,7 +21,7 @@ FiltroLimpaRuido::~FiltroLimpaRuido(){
 void FiltroLimpaRuido::processar(DadosAudio &audio){
     int16_t *amostra_audio = audio.get_audio();
     uint32_t total_amostras = audio.get_num_amostras();
-    uint16_t canais = audio.get_num_channels();
+    uint16_t canais = audio.get_num_canais();
     uint32_t sample_rate = audio.get_sample_rate();
 
     double graves_acumulados = 0; //guarda o sons de baixa frequência

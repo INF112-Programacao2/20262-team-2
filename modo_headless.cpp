@@ -1,7 +1,14 @@
 #include "modo_headless.hpp"
+#include "include/gerenciador_arquivo_WAV.hpp"
+#include "include/filtros/filtro_volume.hpp"
+#include "include/filtros/filtro_distorcao.hpp"
+#include "include/filtros/filtro_limpa_ruido.hpp"
+#include "include/filtros/filtro_realce_freq.hpp"
 
 #include <fstream>
 #include <iostream>
+#include <sstream>
+#include <stdexcept>
 
 ModoHeadless::ModoHeadless(const std::string &caminho_script)
     : caminho_script(caminho_script), sucessos(0), falhas(0) {
@@ -14,7 +21,6 @@ bool ModoHeadless::executar() {
         return false;
     }
 
-    // Le o script linha por linha.
     std::string linha;
     int num_linha = 0;
     while (std::getline(arquivo, linha)) {
@@ -22,34 +28,204 @@ bool ModoHeadless::executar() {
         interpretar_linha(linha, num_linha);
     }
 
+    arquivo.close();
     exibir_resumo();
     return falhas == 0;
 }
 
 bool ModoHeadless::interpretar_linha(const std::string &linha, int num_linha) {
-    (void)num_linha;  // TODO: usar nas mensagens de erro ("linha 3: ...")
+    std::istringstream iss(linha);
+    std::string comando;
 
-    // Ignora linhas vazias e comentarios (#).
-    if (linha.empty() || linha[0] == '#') {
+    if (!(iss >> comando) || comando[0] == '#') {
         return true;
     }
 
-    // TODO: separar a primeira palavra (carregar / filtro / exportar)
-    // TODO: carregar  -> GerenciadorArquivoWav::carregar(caminho)
-    // TODO: filtro    -> criar_filtro(...) e adicionar na CadeiaFiltros
-    // TODO: exportar  -> cadeia.processar(audio) e GerenciadorArquivoWav::exportar(...)
-    // TODO: comando desconhecido -> reportar erro sem interromper o programa
-    return true;
+    if (comando == "carregar") {
+        std::string caminho;
+        if (!(iss >> caminho)) {
+            std::cerr << "Erro na linha " << num_linha
+                      << ": faltou informar o caminho do arquivo para carregar." << std::endl;
+            falhas++;
+            return false;
+        }
+
+        try {
+            audio_atual.reset(GerenciadorArquivoWav::carregar(caminho));
+            cadeia.limpar();
+            nomes_filtros.clear();
+            std::cout << "Arquivo carregado: " << caminho << std::endl;
+            return true;
+        } catch (const std::exception &e) {
+            std::cerr << "Erro na linha " << num_linha << ": " << e.what() << std::endl;
+            audio_atual.reset();
+            falhas++;
+            return false;
+        }
+    }
+
+    if (comando == "filtro") {
+        std::string nome_filtro;
+        if (!(iss >> nome_filtro)) {
+            std::cerr << "Erro na linha " << num_linha
+                      << ": faltou informar o nome do filtro." << std::endl;
+            falhas++;
+            return false;
+        }
+
+        std::vector<double> parametros;
+        double valor;
+        while (iss >> valor) {
+            parametros.push_back(valor);
+        }
+
+        if (!iss.eof()) {
+            std::cerr << "Erro na linha " << num_linha
+                      << ": falha no filtro '" << nome_filtro
+                      << "' (parametro invalido)." << std::endl;
+            falhas++;
+            return false;
+        }
+
+        try {
+            std::unique_ptr<FiltroAudio> filtro = criar_filtro(nome_filtro, parametros);
+            if (filtro == nullptr) {
+                std::cerr << "Erro na linha " << num_linha
+                          << ": falha no filtro '" << nome_filtro << "'." << std::endl;
+                falhas++;
+                return false;
+            }
+
+            if (!cadeia.adicionar_filtro(std::move(filtro))) {
+                std::cerr << "Erro na linha " << num_linha
+                          << ": falha ao adicionar o filtro '" << nome_filtro
+                          << "' na cadeia." << std::endl;
+                falhas++;
+                return false;
+            }
+
+            nomes_filtros.push_back(nome_filtro);
+            return true;
+        } catch (const std::exception &e) {
+            std::cerr << "Erro na linha " << num_linha
+                      << ": falha no filtro '" << nome_filtro
+                      << "' -> " << e.what() << std::endl;
+            falhas++;
+            return false;
+        }
+    }
+
+    if (comando == "exportar") {
+        std::string caminho;
+        if (!(iss >> caminho)) {
+            std::cerr << "Erro na linha " << num_linha
+                      << ": faltou informar o caminho de saida para exportar." << std::endl;
+            falhas++;
+            return false;
+        }
+
+        if (audio_atual == nullptr) {
+            std::cerr << "Erro na linha " << num_linha
+                      << ": nenhum audio foi carregado antes de exportar." << std::endl;
+            falhas++;
+            return false;
+        }
+
+        uint32_t qtd_filtros = cadeia.get_quantidade();
+        int aplicados_neste_audio = 0;
+
+        for (uint32_t i = 0; i < qtd_filtros; ++i) {
+            FiltroAudio *f = cadeia.get_filtro(i);
+            std::string nome_atual = nomes_filtros[i];
+
+            if (f == nullptr) {
+                std::cerr << "Erro na linha " << num_linha
+                          << ": falha ao aplicar o filtro '" << nome_atual
+                          << "' (ponteiro nulo)." << std::endl;
+                falhas++;
+                continue;
+            }
+
+            try {
+                f->processar(*audio_atual);
+                sucessos++;
+                aplicados_neste_audio++;
+            } catch (const std::exception &e) {
+                std::cerr << "Erro na linha " << num_linha
+                          << ": falha ao aplicar o filtro '" << nome_atual
+                          << "' -> " << e.what() << std::endl;
+                falhas++;
+            }
+        }
+
+        try {
+            GerenciadorArquivoWav::exportar(caminho, *audio_atual);
+            cadeia.limpar();
+            nomes_filtros.clear();
+
+            std::cout << "Arquivo exportado: " << caminho
+                      << " (" << aplicados_neste_audio << " filtro(s) aplicado(s))" << std::endl;
+            return true;
+        } catch (const std::exception &e) {
+            std::cerr << "Erro na linha " << num_linha << ": " << e.what() << std::endl;
+            cadeia.limpar();
+            nomes_filtros.clear();
+            falhas++;
+            return false;
+        }
+    }
+
+    std::cerr << "Erro na linha " << num_linha
+              << ": comando desconhecido '" << comando << "'." << std::endl;
+    falhas++;
+    return false;
 }
 
-FiltroAudio *ModoHeadless::criar_filtro(const std::string &nome,
-                                        const std::vector<double> &parametros) {
-    (void)nome;
-    (void)parametros;
-    // TODO: devolver o filtro certo conforme o nome (ganho, distorcao, eco, ...)
+std::unique_ptr<FiltroAudio> ModoHeadless::criar_filtro(const std::string &nome,
+                                                        const std::vector<double> &parametros) {
+    if (nome == "volume") {
+        if (parametros.size() != 1) {
+            std::cerr << "Uso esperado: filtro volume <multiplicador>" << std::endl;
+            return nullptr;
+        }
+        return std::unique_ptr<FiltroAudio>(new FiltroVolume(parametros[0]));
+    }
+
+    if (nome == "distorcao" || nome == "distorção") {
+        if (parametros.size() != 3) {
+            std::cerr << "Uso esperado: filtro distorcao <drive> <limite> <reducao>" << std::endl;
+            return nullptr;
+        }
+        return std::unique_ptr<FiltroAudio>(
+            new FiltroDistorcao(parametros[0], parametros[1], parametros[2]));
+    }
+
+    if (nome == "limpa_ruido") {
+        if (!parametros.empty()) {
+            std::cerr << "Uso esperado: filtro limpa_ruido (sem parametros)" << std::endl;
+            return nullptr;
+        }
+        return std::unique_ptr<FiltroAudio>(new FiltroLimpaRuido());
+    }
+
+    if (nome == "realce_frec") {
+        if (parametros.size() == 2) {
+            return std::unique_ptr<FiltroAudio>(
+                new FiltroRealceFreq(parametros[0], parametros[1]));
+        }
+        if (parametros.size() == 3) {
+            return std::unique_ptr<FiltroAudio>(
+                new FiltroRealceFreq(parametros[0], parametros[1], parametros[2]));
+        }
+        std::cerr << "Uso esperado: filtro realce_frec <freq_central> <ganho_db> [largura_faixa]" << std::endl;
+        return nullptr;
+    }
+
+    std::cerr << "Filtro desconhecido: " << nome << std::endl;
     return nullptr;
 }
 
 void ModoHeadless::exibir_resumo() const {
-    std::cout << "Resumo: " << sucessos << " sucesso(s), " << falhas << " falha(s)" << std::endl;
+    std::cout << "Resumo: " << sucessos << " filtro(s) aplicado(s) com sucesso, "
+              << falhas << " falha(s)." << std::endl;
 }

@@ -16,10 +16,7 @@ FiltroDistorcao::FiltroDistorcao (double drive, double limite, double reducao_vo
         }
     }
 
-//destrutor
-FiltroDistorcao::~FiltroDistorcao(){
 
-}
 
 void FiltroDistorcao::processar(DadosAudio &audio){
     int16_t* amostras = audio.get_audio();

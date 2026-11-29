@@ -1,23 +1,30 @@
 #ifndef MODO_HEADLESS_HPP
 #define MODO_HEADLESS_HPP
 
+#include <memory>
 #include <string>
 #include <vector>
 
-class FiltroAudio;  // TODO: trocar por #include "filtro_audio.hpp" quando a classe existir
+#include "include/dados_audio.hpp"
+#include "include/filtros/cadeia_filtros.hpp"
+#include "include/filtros/filtro_audio.hpp"
 
-// Modo headless (processamento em lote): le um script .txt com comandos de
-// carregamento, aplicacao de filtros e exportacao, e executa tudo em sequencia.
-//
-// Formato do script (esboco, a sintaxe final ainda sera definida):
-//   carregar entrada/aula01.wav
-//   filtro ganho 150
-//   exportar saida/aula01_tratada.wav
+class CadeiaExecucao : public CadeiaFiltros {
+public:
+    std::string get_tipo() const override {
+        return "cadeia_headless";
+    }
+
+    std::string get_parametros() const override {
+        return "";
+    }
+};
+
 class ModoHeadless {
 public:
     ModoHeadless(const std::string &caminho_script);
 
-    // Executa o script. Retorna true se nenhum arquivo falhou.
+    // Executa o script. Retorna true se nao houve nenhuma falha.
     bool executar();
 
 private:
@@ -25,11 +32,14 @@ private:
     int sucessos;
     int falhas;
 
-    // Interpreta uma linha do script. Retorna false se a linha for invalida.
+    std::unique_ptr<DadosAudio> audio_atual;
+    CadeiaExecucao cadeia;
+    std::vector<std::string> nomes_filtros;
+
     bool interpretar_linha(const std::string &linha, int num_linha);
 
-    // Cria o filtro a partir do nome e dos parametros lidos do script.
-    FiltroAudio *criar_filtro(const std::string &nome, const std::vector<double> &parametros);
+    std::unique_ptr<FiltroAudio> criar_filtro(const std::string &nome,
+                                              const std::vector<double> &parametros);
 
     void exibir_resumo() const;
 };
