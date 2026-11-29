@@ -5,7 +5,7 @@
 ![Status](https://img.shields.io/badge/status-em%20desenvolvimento-yellow)
 ![Disciplina](https://img.shields.io/badge/INF%20112-Programa%C3%A7%C3%A3o%20II-green)
 
-Processador digital de áudio no formato **.wav**, focado em **acessibilidade auditiva** e **produção musical**. A aplicação lê o arquivo de som em binário, interpreta o cabeçalho WAV e aplica **filtros digitais** (ganho, distorção, eco, realce de frequências, limpeza de ruído) que podem ser **encadeados em sequência**, via **interface gráfica** ou **processamento em lote por scripts**.
+Processador digital de áudio no formato **.wav**, focado em **acessibilidade auditiva** e **produção musical**. A aplicação lê o arquivo de som em binário, interpreta o cabeçalho WAV e aplica **filtros digitais** (ganho, normalizador, distorção, eco, cortador, realce de frequências, limpeza de ruído, estéreo para mono e ganho por canal) que podem ser **encadeados em sequência**, via **interface gráfica** ou **processamento em lote por scripts**.
 
 ---
 
@@ -47,28 +47,32 @@ Processador digital de áudio no formato **.wav**, focado em **acessibilidade au
 
 O projeto atende dois públicos:
 
-- 🦻 **Pessoas com deficiência auditiva:** filtros que aumentam o ganho nas faixas de frequência onde há perda auditiva e que atenuam ruídos fora da faixa da fala humana, melhorando a inteligibilidade.
-- 🎶 **Produtores musicais:** filtros e efeitos criativos (distorção, eco/delay, ganho) para tratar áudios usados em shows e outras mídias.
+- 🦻 **Pessoas com deficiência auditiva:** filtros que aumentam o ganho nas faixas de frequência onde há perda auditiva, equilibram canais esquerdo/direito, convertem estéreo para mono e atenuam ruídos fora da faixa da fala humana, melhorando a inteligibilidade.
+- 🎶 **Produtores musicais:** filtros e efeitos criativos (distorção, eco/delay, ganho, normalizador e cortador de trechos) para tratar áudios usados em shows e outras mídias.
 
 ### Funcionalidades
 
-- Leitura de arquivos `.wav` com **validação do cabeçalho** (marcadores `RIFF` e `WAVE`, 44 bytes iniciais).
+- Leitura de arquivos `.wav` com **validação do cabeçalho** (marcadores `RIFF`, `WAVE`, `fmt ` e `data`).
 - **Exportação** do áudio processado, com escolha de nome/caminho e opção segura de sobrescrever o original.
 - **Cadeia de filtros** (`CadeiaFiltros`): a saída de um filtro é a entrada do próximo; é possível adicionar, remover e reordenar antes de executar.
-- Processamento **inteiramente em RAM**, com alocação dinâmica sob medida e liberação segura da memória (inclusive em caso de exceção).
+- Processamento **inteiramente em RAM**, com alocação dinâmica sob medida (`std::unique_ptr`) e liberação segura da memória (inclusive em caso de exceção).
 - **Interface gráfica** com controles interativos e alertas de erro amigáveis.
-- **Modo headless (lote)** via scripts `.txt`, com validação de sintaxe e relatório de sucesso/falha por arquivo.
+- **Modo headless (lote)** via scripts `.txt`, com validação de sintaxe e relatório de sucesso/falha por filtro e arquivo.
 - **Perfis e presets** de cadeias de filtros persistidos em banco de dados.
 
 ### 🔊 Filtros
 
 | Filtro | Público | Descrição |
 |--------|---------|-----------|
-| Ganho de volume | Geral | Amplifica ou atenua a amplitude do sinal |
-| Distorção | Produção musical | Altera a forma de onda para efeito criativo |
-| Eco / Delay | Produção musical | Repete o sinal com atraso e atenuação |
-| Realce por frequência | Acessibilidade | Aumenta o ganho em faixas onde o usuário tem perda auditiva |
-| Limpeza de ruído | Acessibilidade | Atenua sons fora da faixa de frequência da fala humana |
+| Ganho de volume (`FiltroVolume`) | Geral | Amplifica ou atenua a amplitude do sinal por um multiplicador |
+| Normalizador (`FiltroNormalizador`) | Geral | Ajusta o pico máximo do áudio para um nível alvo desejado |
+| Cortador (`FiltroCortador`) | Geral / Produção | Mantém apenas o trecho `[inicio_ms, fim_ms)` e atualiza o cabeçalho |
+| Distorção (`FiltroDistorcao`) | Produção musical | Altera a forma de onda para efeito criativo |
+| Eco / Delay (`FiltroEco`) | Produção musical | Repete o sinal com atraso e atenuação |
+| Realce por frequência (`FiltroRealceFreq`) | Acessibilidade | Aumenta ou atenua o ganho em faixas específicas de frequência |
+| Limpeza de ruído (`FiltroLimpaRuido`) | Acessibilidade | Atenua sons fora da faixa de frequência da fala humana |
+| Estéreo para Mono (`FiltroEstereoMono`) | Acessibilidade | Substitui ambos os canais pela média entre esquerdo e direito |
+| Ganho por canal (`FiltroGanhoCanal`) | Acessibilidade | Aplica ganhos independentes em dB para os canais esquerdo e direito |
 
 > Todos os filtros herdam de `FiltroAudio` e implementam o método `processar()`. Após qualquer processamento, o áudio permanece dentro das especificações do formato `.wav`.
 
@@ -77,7 +81,7 @@ O projeto atende dois públicos:
 | Modo | Descrição |
 |------|-----------|
 | **Interativo (GUI)** | O usuário escolhe o arquivo de entrada e o de saída, monta a cadeia de filtros, ajusta parâmetros (ganho, frequência de corte etc.), visualiza a cadeia e executa. Erros aparecem em pop-ups. |
-| **Headless (lote)** | Lê um script `.txt` com comandos de carregamento, aplicação de filtros e exportação, executa sequencialmente e informa o progresso e o status final de cada arquivo no terminal. |
+| **Headless (lote)** | Lê um script `.txt` com comandos de carregamento, aplicação de filtros e exportação, executa sequencialmente e informa o progresso e o status final no terminal. |
 
 ---
 
@@ -88,30 +92,32 @@ O projeto atende dois públicos:
 ```mermaid
 classDiagram
     class CabecalhoWav {
-        +validar()
-        +lerDe(arquivo)
-        +escreverEm(arquivo)
+        +e_valido()
+        +e_suportado()
+        +configurar_formato()
     }
     class DadosAudio {
         -amostras
-        +taxaAmostragem
-        +canais
-        +bitsPorAmostra
+        +get_sample_rate()
+        +get_num_canais()
+        +get_bits_per_sample()
     }
     class GerenciadorArquivoWav {
         +carregar(caminho) DadosAudio
-        +exportar(dados, caminho)
+        +exportar(caminho, dados, sobrescrever)
     }
     class FiltroAudio {
         <<abstract>>
         +processar(dados)*
+        +get_tipo()*
+        +get_parametros()*
     }
     class FiltroX
     class CadeiaFiltros {
-        +adicionar(filtro)
-        +remover(filtro)
-        +reordenar()
-        +executar(dados)
+        +adicionar_filtro(filtro)
+        +remover_filtro(indice)
+        +mover_filtro(origem, destino)
+        +processar(dados)
     }
     class ModoHeadless
     class InterfaceGrafica
@@ -138,7 +144,7 @@ classDiagram
 |--------|------------------|
 | `CabecalhoWav` | Estrutura, valida e manipula os 44 bytes do cabeçalho; fornece os parâmetros do formato |
 | `DadosAudio` | Guarda as amostras em RAM, garante alocação/liberação segura e expõe os metadados |
-| `GerenciadorArquivoWav` | Lê e grava arquivos WAV; trata exceções (arquivo inexistente, permissão, corrupção) |
+| `GerenciadorArquivoWav` | Lê e grava arquivos WAV; lança exceções específicas (`ExcecaoWav`) em caso de falha |
 | `FiltroAudio` *(abstrata)* | Molde comum a todos os filtros |
 | `FiltroX` *(derivadas)* | Implementam `processar()` com a manipulação específica de cada filtro |
 | `CadeiaFiltros` | Fila ordenada de filtros; adicionar, remover, reordenar e executar em sequência |
@@ -168,15 +174,40 @@ Os critérios de aceitação completos e os Cartões CRC estão em [`docs/`](doc
 
 ## 📁 Estrutura do repositório
 
-> ⚠️ A ser atualizada conforme o andamento do projeto.
-
 ```text
 20262-team-2/
 ├── docs/
-│   └── User Stories e Cartões CRC
-├── src/
+│   └── User Stories & Cartões CRC.pdf
 ├── include/
-├── data/            # áudios de exemplo e scripts de lote
+│   ├── cabecalho_WAV.hpp
+│   ├── dados_audio.hpp
+│   ├── excecoes_WAV.hpp
+│   ├── filtro_cortador.hpp
+│   ├── gerenciador_arquivo_WAV.hpp
+│   └── filtros/
+│       ├── cadeia_filtros.hpp
+│       ├── filtro_audio.hpp
+│       ├── filtro_distorcao.hpp
+│       ├── filtro_eco.hpp
+│       ├── filtro_estereo_mono.hpp
+│       ├── filtro_ganho_canal.hpp
+│       ├── filtro_limpa_ruido.hpp
+│       ├── filtro_normalizador_volume.hpp
+│       ├── filtro_realce_freq.hpp
+│       ├── filtro_volume.hpp
+│       └── funcoes_auxiliares.hpp
+├── src/
+│   ├── cabecalho_WAV.cpp
+│   ├── dados_audio.cpp
+│   ├── excecoes_WAV.cpp
+│   ├── filtro_cortador.cpp
+│   ├── gerenciador_arquivo_WAV.cpp
+│   └── filtros/
+├── data/                # áudios de exemplo (.wav)
+├── main.cpp             # ponto de entrada (CLI / modo headless)
+├── modo_headless.hpp    # interface do interpretador de scripts em lote
+├── modo_headless.cpp    # implementação do modo headless
+├── Makefile             # regras de compilação (g++ -std=c++17)
 └── README.md
 ```
 
@@ -186,57 +217,77 @@ Os critérios de aceitação completos e os Cartões CRC estão em [`docs/`](doc
 
 | Categoria | Ferramenta |
 |-----------|------------|
-| Linguagem | C++ |
-| Formato de áudio | WAV (PCM) |
+| Linguagem | C++17 |
+| Formato de áudio | WAV (PCM 16-bit) |
 | Interface gráfica | a definir |
 | Banco de dados | a definir |
-| Build | a definir |
+| Build | Makefile / g++ |
 | Controle de versão | Git / GitHub |
 
 ---
 
 ## Como compilar e executar
 
-> ⚠️ A ser adicionado conforme o andamento do projeto.
-
 ```bash
-# Modo interativo (GUI)
-./audio_processor
+# Compilar o projeto
+make
 
-# Modo headless (lote)
-./audio_processor --headless scripts/lote.txt
+# Execução padrão
+./processador_audio
+
+# Modo headless (processamento em lote via script)
+./processador_audio --headless script.txt
 ```
 
 ---
 
 ## 📝 Exemplo de script em lote
 
-> A sintaxe final ainda será definida; este é apenas um esboço do formato esperado.
+Linhas vazias e comentários iniciados com `#` são ignorados. Os comandos suportados são:
+
+- `carregar <caminho_entrada.wav>` — carrega um arquivo `.wav` na memória e reinicia a cadeia de filtros atual.
+- `filtro <nome> [parametros...]` — adiciona um filtro à cadeia de processamento:
+  - `volume <multiplicador>` (ex.: `filtro volume 1.2`)
+  - `normalizador [alvo] [ganho_max_db]` (ex.: `filtro normalizador` ou `filtro normalizador 0.9 30`)
+  - `cortador <inicio_ms> [fim_ms]` (ex.: `filtro cortador 0 2000`)
+  - `distorcao <drive> <limite> <reducao_saida>` (ex.: `filtro distorcao 2.0 0.8 0.9`)
+  - `eco <atraso_ms> <repeticao>` (ex.: `filtro eco 500 0.5`)
+  - `realce_frec <freq_central_hz> <ganho_db> [largura_faixa]` (ex.: `filtro realce_frec 1000 6`)
+  - `limpa_ruido [corte_grave_hz corte_agudo_hz]` (ex.: `filtro limpa_ruido`)
+  - `estereo_mono` (ex.: `filtro estereo_mono`)
+  - `ganho_canal <ganho_esquerdo_db> <ganho_direito_db>` (ex.: `filtro ganho_canal 3.0 -2.0`)
+- `exportar <caminho_saida.wav> [sobrescrever]` — aplica os filtros da cadeia em sequência e grava o arquivo resultante.
+
+Exemplo de arquivo `script.txt`:
 
 ```text
-carregar entrada/aula01.wav
-filtro ganho 1.5
-filtro limpeza_ruido
-exportar saida/aula01_tratada.wav
+# Exemplo de processamento em lote
+carregar data/tipoe2_limpo.wav
+filtro cortador 0 2000
+filtro limpa_ruido
+filtro eco 500 0.5
+filtro normalizador
+exportar data/saida_headless.wav sobrescrever
 ```
 
 Saída esperada no terminal:
 
 ```text
-[1/1] aula01.wav ... OK
-Resumo: 1 sucesso, 0 falhas
+Arquivo carregado: data/tipoe2_limpo.wav
+Arquivo exportado: data/saida_headless.wav (4 filtro(s) aplicado(s))
+Resumo: 4 filtro(s) aplicado(s) com sucesso, 0 falha(s).
 ```
 
 ---
 
 ## Roadmap
 
-- [ ] Leitura e validação do cabeçalho WAV
-- [ ] Exportação de arquivos
-- [ ] Filtros básicos (ganho, distorção, eco)
-- [ ] Filtros de acessibilidade (realce por frequência, limpeza de ruído)
-- [ ] Cadeia de filtros
-- [ ] Modo headless
+- [x] Leitura e validação do cabeçalho WAV
+- [x] Exportação de arquivos
+- [x] Filtros básicos (ganho, distorção, eco, normalizador, cortador)
+- [x] Filtros de acessibilidade (realce por frequência, limpeza de ruído, estéreo para mono, ganho por canal)
+- [x] Cadeia de filtros
+- [x] Modo headless
 - [ ] Interface gráfica
 - [ ] Perfis e presets em banco de dados
 
