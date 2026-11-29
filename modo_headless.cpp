@@ -1,9 +1,14 @@
 #include "modo_headless.hpp"
-#include "include/gerenciador_arquivo_WAV.hpp"
-#include "include/filtros/filtro_volume.hpp"
-#include "include/filtros/filtro_distorcao.hpp"
-#include "include/filtros/filtro_limpa_ruido.hpp"
-#include "include/filtros/filtro_realce_freq.hpp"
+#include "gerenciador_arquivo_WAV.hpp"
+#include "filtro_cortador.hpp"
+#include "filtro_distorcao.hpp"
+#include "filtro_eco.hpp"
+#include "filtro_estereo_mono.hpp"
+#include "filtro_ganho_canal.hpp"
+#include "filtro_limpa_ruido.hpp"
+#include "filtro_normalizador_volume.hpp"
+#include "filtro_realce_freq.hpp"
+#include "filtro_volume.hpp"
 
 #include <fstream>
 #include <iostream>
@@ -51,7 +56,7 @@ bool ModoHeadless::interpretar_linha(const std::string &linha, int num_linha) {
         }
 
         try {
-            audio_atual.reset(GerenciadorArquivoWav::carregar(caminho));
+            audio_atual = GerenciadorArquivoWav::carregar(caminho);
             cadeia.limpar();
             nomes_filtros.clear();
             std::cout << "Arquivo carregado: " << caminho << std::endl;
@@ -124,6 +129,19 @@ bool ModoHeadless::interpretar_linha(const std::string &linha, int num_linha) {
             return false;
         }
 
+        bool sobrescrever = false;
+        std::string opcao;
+        if (iss >> opcao) {
+            if (opcao == "sobrescrever") {
+                sobrescrever = true;
+            } else {
+                std::cerr << "Erro na linha " << num_linha
+                          << ": opcao invalida em exportar '" << opcao << "'." << std::endl;
+                falhas++;
+                return false;
+            }
+        }
+
         if (audio_atual == nullptr) {
             std::cerr << "Erro na linha " << num_linha
                       << ": nenhum audio foi carregado antes de exportar." << std::endl;
@@ -159,7 +177,7 @@ bool ModoHeadless::interpretar_linha(const std::string &linha, int num_linha) {
         }
 
         try {
-            GerenciadorArquivoWav::exportar(caminho, *audio_atual);
+            GerenciadorArquivoWav::exportar(caminho, *audio_atual, sobrescrever);
             cadeia.limpar();
             nomes_filtros.clear();
 
@@ -201,14 +219,18 @@ std::unique_ptr<FiltroAudio> ModoHeadless::criar_filtro(const std::string &nome,
     }
 
     if (nome == "limpa_ruido") {
-        if (!parametros.empty()) {
-            std::cerr << "Uso esperado: filtro limpa_ruido (sem parametros)" << std::endl;
-            return nullptr;
+        if (parametros.empty()) {
+            return std::unique_ptr<FiltroAudio>(new FiltroLimpaRuido());
         }
-        return std::unique_ptr<FiltroAudio>(new FiltroLimpaRuido());
+        if (parametros.size() == 2) {
+            return std::unique_ptr<FiltroAudio>(
+                new FiltroLimpaRuido(parametros[0], parametros[1]));
+        }
+        std::cerr << "Uso esperado: filtro limpa_ruido [corte_grave_hz corte_agudo_hz]" << std::endl;
+        return nullptr;
     }
 
-    if (nome == "realce_frec") {
+    if (nome == "realce_frec" || nome == "realce_freq") {
         if (parametros.size() == 2) {
             return std::unique_ptr<FiltroAudio>(
                 new FiltroRealceFreq(parametros[0], parametros[1]));
@@ -218,6 +240,59 @@ std::unique_ptr<FiltroAudio> ModoHeadless::criar_filtro(const std::string &nome,
                 new FiltroRealceFreq(parametros[0], parametros[1], parametros[2]));
         }
         std::cerr << "Uso esperado: filtro realce_frec <freq_central> <ganho_db> [largura_faixa]" << std::endl;
+        return nullptr;
+    }
+
+    if (nome == "eco") {
+        if (parametros.size() != 2) {
+            std::cerr << "Uso esperado: filtro eco <atraso_ms> <repeticao>" << std::endl;
+            return nullptr;
+        }
+        return std::unique_ptr<FiltroAudio>(
+            new FiltroEco(parametros[0], parametros[1]));
+    }
+
+    if (nome == "estereo_mono") {
+        if (!parametros.empty()) {
+            std::cerr << "Uso esperado: filtro estereo_mono (sem parametros)" << std::endl;
+            return nullptr;
+        }
+        return std::unique_ptr<FiltroAudio>(new FiltroEstereoMono());
+    }
+
+    if (nome == "ganho_canal") {
+        if (parametros.size() != 2) {
+            std::cerr << "Uso esperado: filtro ganho_canal <ganho_esquerdo_db> <ganho_direito_db>" << std::endl;
+            return nullptr;
+        }
+        return std::unique_ptr<FiltroAudio>(
+            new FiltroGanhoCanal(parametros[0], parametros[1]));
+    }
+
+    if (nome == "normalizador") {
+        if (parametros.empty()) {
+            return std::unique_ptr<FiltroAudio>(new FiltroNormalizador());
+        }
+        if (parametros.size() == 1) {
+            return std::unique_ptr<FiltroAudio>(new FiltroNormalizador(parametros[0]));
+        }
+        if (parametros.size() == 2) {
+            return std::unique_ptr<FiltroAudio>(
+                new FiltroNormalizador(parametros[0], parametros[1]));
+        }
+        std::cerr << "Uso esperado: filtro normalizador [alvo] [ganho_max_db]" << std::endl;
+        return nullptr;
+    }
+
+    if (nome == "cortador") {
+        if (parametros.size() == 1) {
+            return std::unique_ptr<FiltroAudio>(new FiltroCortador(parametros[0]));
+        }
+        if (parametros.size() == 2) {
+            return std::unique_ptr<FiltroAudio>(
+                new FiltroCortador(parametros[0], parametros[1]));
+        }
+        std::cerr << "Uso esperado: filtro cortador <inicio_ms> [fim_ms]" << std::endl;
         return nullptr;
     }
 

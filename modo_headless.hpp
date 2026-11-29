@@ -5,24 +5,13 @@
 #include <string>
 #include <vector>
 
-#include "include/dados_audio.hpp"
-#include "include/filtros/cadeia_filtros.hpp"
-#include "include/filtros/filtro_audio.hpp"
-
-class CadeiaExecucao : public CadeiaFiltros {
-public:
-    std::string get_tipo() const override {
-        return "cadeia_headless";
-    }
-
-    std::string get_parametros() const override {
-        return "";
-    }
-};
+#include "dados_audio.hpp"
+#include "cadeia_filtros.hpp"
+#include "filtro_audio.hpp"
 
 class ModoHeadless {
 public:
-    ModoHeadless(const std::string &caminho_script);
+    explicit ModoHeadless(const std::string &caminho_script);
 
     // Executa o script. Retorna true se nao houve nenhuma falha.
     bool executar();
@@ -33,7 +22,7 @@ private:
     int falhas;
 
     std::unique_ptr<DadosAudio> audio_atual;
-    CadeiaExecucao cadeia;
+    CadeiaFiltros cadeia;
     std::vector<std::string> nomes_filtros;
 
     bool interpretar_linha(const std::string &linha, int num_linha);
