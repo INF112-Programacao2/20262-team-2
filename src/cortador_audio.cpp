@@ -61,10 +61,15 @@ void CortadorAudio::cortar(DadosAudio &audio) const {
         throw std::out_of_range("CortadorAudio: o trecho selecionado ficou vazio");
 
     //copia só o trecho escolhido para um vetor novo, sob medida
-    uint64_t novas_amostras = (frame_fim - frame_inicio) * canais;
-    std::unique_ptr<int16_t[]> novo = std::make_unique<int16_t[]>(static_cast<size_t>(novas_amostras));
+    const uint64_t novas_amostras = (frame_fim - frame_inicio) * canais;
+    auto novo = std::make_unique<int16_t[]>(static_cast<std::size_t>(novas_amostras));
     std::copy(amostras + frame_inicio * canais, amostras + frame_fim * canais, novo.get());
 
     //troca o vetor (o antigo é liberado) e atualiza dataSize/tamanho do arquivo no cabeçalho
     audio.substituir_amostras(std::move(novo), static_cast<uint32_t>(novas_amostras));
+}
+
+    void CortadorAudio::cortar(DadosAudio &audio, double inicio_ms, double fim_ms) {
+        CortadorAudio cortador(inicio_ms, fim_ms);
+        cortador.cortar(audio);
 }
