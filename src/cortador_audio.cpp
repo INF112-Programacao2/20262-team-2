@@ -18,27 +18,35 @@ CortadorAudio::CortadorAudio(double inicio_ms, double fim_ms)
 }
 
 
-double FiltroCortador::get_inicio_ms() const {
+double CortadorAudio::get_inicio_ms() const {
     return inicio_ms;
 }
 
-double FiltroCortador::get_fim_ms() const {
+double CortadorAudio::get_fim_ms() const {
     return fim_ms;
 }
 
-void FiltroCortador::processar(DadosAudio &audio) {
-    const int16_t *amostras = audio.get_audio();
-    uint32_t total_amostras = audio.get_num_amostras(); //canais intercalados (L R L R...)
-    uint32_t canais = audio.get_num_canais();
-    double fs = static_cast<double>(audio.get_sample_rate());
+void CortadorAudio::cortar(DadosAudio &audio) const {
+    const int16_t *amostras = audio.get_amostras();
+    const uint32_t total_amostras = audio.get_num_amostras(); // canais intercalados (L R L R...)
+    const uint32_t canais = audio.get_num_canais();
+    const double fs = static_cast<double>(audio.get_sample_rate());
 
-    if (amostras == nullptr || total_amostras == 0 || canais == 0 || fs <= 0.0)
-        throw std::out_of_range("FiltroCortador: nao ha audio para cortar");
+    if (amostras == nullptr || total_amostras == 0 || canais == 0 || fs <= 0.0) {
+        throw std::out_of_range("CortadorAudio: nao ha audio para cortar");
+    }
 
     //converte milissegundos em frames (uma amostra de cada canal)
-    uint64_t total_frames = total_amostras / canais;
-    uint64_t frame_inicio = static_cast<uint64_t>(std::llround(inicio_ms * fs / 1000.0));
-    uint64_t frame_fim = total_frames; //por padrão vai até o final
+    const uint64_t total_frames = total_amostras / canais;
+    const double pos_inicio = inicio_ms * fs / 1000.0;
+
+    if (pos_inicio >= static_cast<double>(total_frames)) {
+        throw std::out_of_range("CortadorAudio: o inicio do corte esta alem da duracao do audio");
+    }
+
+    const uint64_t frame_inicio = static_cast<uint64_t>(std::llround(pos_inicio));
+    uint64_t frame_fim = total_frames;
+
     if (fim_ms != ate_o_fim) {
         frame_fim = static_cast<uint64_t>(std::llround(fim_ms * fs / 1000.0));
         frame_fim = std::min(frame_fim, total_frames); //fim além da duração: corta só até o final
