@@ -1,11 +1,11 @@
-#ifndef FILTRO_CORTADOR_HPP
-#define FILTRO_CORTADOR_HPP
+#ifndef CORTADOR_AUDIO_HPP
+#define CORTADOR_AUDIO_HPP
 #include "filtro_audio.hpp"
 
 //cortador de áudio: mantém apenas o trecho [inicio_ms, fim_ms) e descarta o resto
 //diferente dos outros filtros, esse muda a duração do áudio (troca o vetor de amostras e atualiza o cabeçalho)
 //o corte é feito em "frames" (uma amostra de cada canal), então nunca desalinha os canais do estéreo
-class FiltroCortador : public FiltroAudio {
+class CortadorAudio : public FiltroAudio {
     private:
         double inicio_ms; //onde o trecho mantido começa, em ms: >= 0
         double fim_ms;    //onde o trecho mantido termina, em ms: > inicio_ms, ou ate_o_fim
@@ -14,8 +14,8 @@ class FiltroCortador : public FiltroAudio {
         static constexpr double ate_o_fim = -1.0; //valor especial: mantém tudo até o final do áudio
 
         //lança std::invalid_argument se inicio_ms < 0 ou se fim_ms <= inicio_ms (exceto ate_o_fim)
-        explicit FiltroCortador(double inicio_ms, double fim_ms = ate_o_fim);
-        ~FiltroCortador() override = default;
+        explicit CortadorAudio(double inicio_ms, double fim_ms = ate_o_fim);
+        ~CortadorAudio() override = default;
 
         //lança std::out_of_range se o início estiver além da duração do áudio
         //se o fim passar da duração, o corte vai até o final do áudio

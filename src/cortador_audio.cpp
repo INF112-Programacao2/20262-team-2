@@ -1,4 +1,4 @@
-#include "filtro_cortador.hpp"
+#include "cortador_audio.hpp"
 #include <algorithm>
 #include <cmath>
 #include <cstdint>
