@@ -48,14 +48,17 @@ void CortadorAudio::cortar(DadosAudio &audio) const {
     uint64_t frame_fim = total_frames;
 
     if (fim_ms != ate_o_fim) {
-        frame_fim = static_cast<uint64_t>(std::llround(fim_ms * fs / 1000.0));
-        frame_fim = std::min(frame_fim, total_frames); //fim além da duração: corta só até o final
+        const double pos_fim = fim_ms * fs / 1000.0;
+        if (pos_fim < static_cast<double>(total_frames)) {
+            frame_fim = static_cast<uint64_t>(std::llround(pos_fim));
+        }
     }
 
+
     if (frame_inicio >= total_frames)
-        throw std::out_of_range("FiltroCortador: o inicio do corte esta alem da duracao do audio");
+        throw std::out_of_range("CortadorAudio: o inicio do corte esta alem da duracao do audio");
     if (frame_fim <= frame_inicio)
-        throw std::out_of_range("FiltroCortador: o trecho selecionado ficou vazio");
+        throw std::out_of_range("CortadorAudio: o trecho selecionado ficou vazio");
 
     //copia só o trecho escolhido para um vetor novo, sob medida
     uint64_t novas_amostras = (frame_fim - frame_inicio) * canais;
