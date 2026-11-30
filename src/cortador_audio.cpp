@@ -4,17 +4,19 @@
 #include <cstdint>
 #include <memory>
 #include <stdexcept>
-#include <string>
+#include <utility>
 
-//construtor
-FiltroCortador::FiltroCortador(double inicio_ms, double fim_ms)
+CortadorAudio::CortadorAudio(double inicio_ms, double fim_ms)
     : inicio_ms(inicio_ms), fim_ms(fim_ms) {
 
-    if (!(inicio_ms >= 0.0))
-        throw std::invalid_argument("FiltroCortador: o inicio do corte nao pode ser negativo");
-    if (fim_ms != ate_o_fim && !(fim_ms > inicio_ms))
-        throw std::invalid_argument("FiltroCortador: o fim do corte deve ser maior que o inicio");
+    if (!std::isfinite(inicio_ms) || inicio_ms < 0.0) {
+        throw std::invalid_argument("CortadorAudio: o inicio do corte deve ser um numero finito >= 0");
+    }
+    if (fim_ms != ate_o_fim && (!std::isfinite(fim_ms) || fim_ms <= inicio_ms)) {
+        throw std::invalid_argument("CortadorAudio: o fim do corte deve ser um numero finito maior que o inicio");
+    }
 }
+
 
 double FiltroCortador::get_inicio_ms() const {
     return inicio_ms;
@@ -22,15 +24,6 @@ double FiltroCortador::get_inicio_ms() const {
 
 double FiltroCortador::get_fim_ms() const {
     return fim_ms;
-}
-
-std::string FiltroCortador::get_tipo() const {
-    return "Cortador";
-}
-
-std::string FiltroCortador::get_parametros() const {
-    std::string fim = (fim_ms == ate_o_fim) ? "fim" : std::to_string(fim_ms);
-    return "inicio_ms=" + std::to_string(inicio_ms) + ",fim_ms=" + fim;
 }
 
 void FiltroCortador::processar(DadosAudio &audio) {
