@@ -19,7 +19,10 @@ class CortadorAudio {
 
         // Aplica o corte configurado diretamente sobre o DadosAudio
         // Lança std::out_of_range se o início estiver além da duração do áudio ou se o trecho ficar vazio
-        void processar(DadosAudio &audio) override;
+        void cortar(DadosAudio &audio) const;
+
+        // Atalho estático para cortar em uma única linha (útil na CLI e na GUI)
+        static void cortar(DadosAudio &audio, double inicio_ms, double fim_ms = ate_o_fim);
 
         double get_inicio_ms() const;
         double get_fim_ms() const;
