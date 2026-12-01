@@ -56,6 +56,7 @@ private:
     void registrarArquivoRecente(const QString &caminho);
     void atualizarProgressoReproducao();
     void atualizarControlesCorte();
+    void sincronizarOndaCorte();
 
     // Arquivos
     QLineEdit *campoEntrada;
@@ -87,6 +88,8 @@ private:
     QCheckBox *corteAteOFim;
     QDoubleSpinBox *inicioCorte;
     QDoubleSpinBox *fimCorte;
+    QComboBox *modoCorte;
+    VisualizacaoOnda *ondaCorte;
     VisualizacaoOnda *ondaOriginal;
     VisualizacaoOnda *ondaProcessada;
     QPushButton *botaoOuvirOriginal;

@@ -11,6 +11,7 @@
 #include "gerenciador_arquivo_WAV.hpp"
 #include "dados_audio.hpp"
 #include "cortador_audio.hpp"
+#include "recorte_audio_gui.hpp"
 #include <exception>
 #include <memory>
 #include <stdexcept>
@@ -48,6 +49,7 @@
 #include <QPixmap>
 #include <QPushButton>
 #include <QScrollArea>
+#include <QSignalBlocker>
 #include <QSlider>
 #include <QSpinBox>
 #include <QStatusBar>
@@ -363,6 +365,17 @@ InterfaceGrafica::InterfaceGrafica(QWidget *parent) : QMainWindow(parent) {
     caixaCorte = new QCheckBox("Ativar recorte de áudio", grupoCorte);
     caixaCorte->setObjectName("ativarRecorte");
     layoutCorte->addWidget(caixaCorte);
+    // As duas alcas sobre a onda selecionam o trecho diretamente com o mouse.
+    ondaCorte = new VisualizacaoOnda(QColor(229, 221, 121), grupoCorte);
+    ondaCorte->setObjectName("ondaEditorCorte");
+    ondaCorte->setFixedHeight(112);
+    ondaCorte->setToolTip("Arraste as duas alças amarelas para marcar início e fim do trecho.");
+    layoutCorte->addWidget(ondaCorte);
+    modoCorte = new QComboBox(grupoCorte);
+    modoCorte->setObjectName("modoRecorte");
+    modoCorte->addItem("Manter somente o trecho selecionado");
+    modoCorte->addItem("Remover o trecho selecionado");
+    layoutCorte->addWidget(modoCorte);
     QHBoxLayout *linhaCorte = new QHBoxLayout();
     inicioCorte = new QDoubleSpinBox(grupoCorte);
     inicioCorte->setObjectName("inicioRecorte");
@@ -388,8 +401,8 @@ InterfaceGrafica::InterfaceGrafica(QWidget *parent) : QMainWindow(parent) {
     linhaCorte->addWidget(corteAteOFim);
     layoutCorte->addLayout(linhaCorte);
     QLabel *ajudaCorte = new QLabel(
-        "Conserva somente o intervalo selecionado. O recorte é aplicado antes dos filtros; "
-        "também funciona sozinho.", grupoCorte);
+        "Arraste as alças amarelas na onda. Escolha manter ou remover o intervalo "
+        "destacado; o recorte ocorre antes dos filtros e também funciona sozinho.", grupoCorte);
     ajudaCorte->setObjectName("textoAjuda");
     ajudaCorte->setWordWrap(true);
     layoutCorte->addWidget(ajudaCorte);
@@ -553,6 +566,23 @@ InterfaceGrafica::InterfaceGrafica(QWidget *parent) : QMainWindow(parent) {
         invalidarAudioAposAlterarCadeia();
         atualizarEstado();
     });
+    connect(modoCorte, &QComboBox::currentIndexChanged, this, [this](int) {
+        invalidarAudioAposAlterarCadeia();
+        atualizarEstado();
+    });
+    ondaCorte->aoMoverSelecao([this](double inicio, double fim) {
+        const double duracao = fimCorte->maximum();
+        if (duracao <= 0.0 || !arquivoCarregado) return;
+        // Evita loops entre QDoubleSpinBox e o desenho arrastável.
+        const QSignalBlocker bloquearInicio(inicioCorte);
+        const QSignalBlocker bloquearFim(fimCorte);
+        const QSignalBlocker bloquearAteOFim(corteAteOFim);
+        inicioCorte->setValue(inicio * duracao);
+        fimCorte->setValue(fim * duracao);
+        corteAteOFim->setChecked(fim >= 0.999999);
+        invalidarAudioAposAlterarCadeia();
+        atualizarEstado();
+    });
     connect(corteAteOFim, &QCheckBox::toggled, this, [this](bool) {
         invalidarAudioAposAlterarCadeia();
         atualizarEstado();
@@ -575,6 +605,7 @@ InterfaceGrafica::InterfaceGrafica(QWidget *parent) : QMainWindow(parent) {
         arquivoCarregado = false;
         audioProcessado = false;
         ondaOriginal->limpar();
+        ondaCorte->limpar();
         ondaProcessada->limpar();
         atualizarEstado();
         statusBar()->showMessage("Entrada alterada. Carregue o novo arquivo WAV.");
@@ -618,6 +649,7 @@ void InterfaceGrafica::carregar() {
     arquivoCarregado = false;
     audioProcessado = false;
     ondaOriginal->limpar();
+    ondaCorte->limpar();
     ondaProcessada->limpar();
     atualizarEstado();
 
@@ -676,6 +708,7 @@ void InterfaceGrafica::carregar() {
         fimCorte->blockSignals(false);
         corteAteOFim->blockSignals(false);
         ondaOriginal->definirAudio(*audioCarregado);
+        ondaCorte->definirAudio(*audioCarregado);
         const QFileInfo entrada(caminho);
         if (campoSaida->text().trimmed().isEmpty() ||
             campoSaida->text() == ultimaSaidaAutomatica) {
@@ -974,6 +1007,17 @@ void InterfaceGrafica::atualizarBotoesCadeia() {
 }
 
 // ---------- Processamento ----------
+// O formulario e as alcas mostram o mesmo intervalo em segundos/frações.
+void InterfaceGrafica::sincronizarOndaCorte() {
+    const double duracao = fimCorte->maximum();
+    if (duracao > 0.0) {
+        const double fim = corteAteOFim->isChecked() ? duracao : fimCorte->value();
+        ondaCorte->definirSelecao(inicioCorte->value() / duracao, fim / duracao);
+    } else {
+        ondaCorte->definirSelecao(0.0, 1.0);
+    }
+}
+
 // Processar requer um WAV e pelo menos uma operação: filtro OU recorte.
 void InterfaceGrafica::atualizarControlesCorte() {
     const bool disponivel = !ocupado && arquivoCarregado && audioCarregado;
@@ -982,6 +1026,9 @@ void InterfaceGrafica::atualizarControlesCorte() {
     inicioCorte->setEnabled(ativo);
     corteAteOFim->setEnabled(ativo);
     fimCorte->setEnabled(ativo && !corteAteOFim->isChecked());
+    modoCorte->setEnabled(ativo);
+    ondaCorte->habilitarSelecao(ativo);
+    sincronizarOndaCorte();
 }
 
 void InterfaceGrafica::atualizarEstado() {
@@ -1073,6 +1120,12 @@ void InterfaceGrafica::aoProcessar() {
                 "Escolha um início anterior à duração do áudio e um fim maior que o início.");
             return;
         }
+        if (modoCorte->currentIndex() == 1 && inicioMs <= 0.0 &&
+            (corteAteOFim->isChecked() || fimMs >= duracaoMs)) {
+            QMessageBox::warning(this, "Intervalo inválido",
+                "Não é possível remover todo o áudio. Arraste uma das alças para preservar algum trecho.");
+            return;
+        }
     }
 
     for (int i = 0; i < quantidade; ++i) {
@@ -1158,10 +1211,18 @@ void InterfaceGrafica::aoProcessar() {
         if (!resultado)
             throw std::runtime_error("Não foi possível ler o WAV original para reprocessar.");
         if (recortar) {
-            // CortadorAudio altera a duração; ele NÃO é inserido na CadeiaFiltros.
-            CortadorAudio::cortar(*resultado, inicioCorte->value() * 1000.0,
-                corteAteOFim->isChecked() ? CortadorAudio::ate_o_fim
-                                         : fimCorte->value() * 1000.0);
+            const double inicioMs = inicioCorte->value() * 1000.0;
+            const double fimMs = corteAteOFim->isChecked()
+                ? 1000.0 * fimCorte->maximum() : fimCorte->value() * 1000.0;
+            if (modoCorte->currentIndex() == 0) {
+                // Mantém o intervalo selecionado usando o CortadorAudio do núcleo.
+                CortadorAudio::cortar(*resultado, inicioMs,
+                    corteAteOFim->isChecked() ? CortadorAudio::ate_o_fim : fimMs);
+            } else {
+                // Remove o intervalo e junta as duas partes restantes.
+                // Adaptação localizada na GUI, sem modificar o núcleo.
+                RecorteAudioGui::removerIntervalo(*resultado, inicioMs, fimMs);
+            }
         }
         if (montada.cadeia->get_quantidade() > 0)
             montada.cadeia->processar(*resultado);
