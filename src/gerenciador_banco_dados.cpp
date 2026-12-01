@@ -84,3 +84,15 @@ void GerenciadorBancoDados::executar(const char *sql) {
         throw ErroBancoDados(motivo);
     }
 }
+
+
+//gera a tabela dos usuarios com id - usuario - senha - seguindo pequenas travas de seguranca
+void GerenciadorBancoDados::criar_tabelas() {
+    //COLLATE NOCASE: "Ana" e "ana" são o mesmo nome, mas letras com acento sao consideradas diferentes
+    //UNIQUE: o próprio banco impede dois usuários com o mesmo nome 
+    executar("CREATE TABLE IF NOT EXISTS usuario ("  //se a tabela ainda não existe cria ela 
+             "  id INTEGER PRIMARY KEY AUTOINCREMENT," //cria o id alocados nas colunas e usados pra ler elas, AUTOINCREMENT aumenta o valor automatico e faz nunca repetir
+             "  nome TEXT NOT NULL UNIQUE COLLATE NOCASE," //coloca o nome, nao pode ser vazio, nao pode ter dois iguais
+             "  senha TEXT NOT NULL" //senha nao pode ser vazia 
+             ");");
+}
