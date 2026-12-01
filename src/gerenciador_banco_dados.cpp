@@ -41,3 +41,37 @@ int64_t GerenciadorBancoDados::Comando::coluna_inteiro(int posicao) {
     return static_cast<int64_t>(sqlite3_column_int64(stmt, posicao));
 }
 
+
+
+//Gerenciador
+
+
+//construtor - abre ou cria o arquivo do banco, e inicializa as tabelas
+GerenciadorBancoDados::GerenciadorBancoDados(const std::string &caminho_banco)
+    : db(nullptr) { //inicializa com nullptr
+    if (caminho_banco.empty())
+        throw std::invalid_argument("O caminho do banco de dados nao pode ser vazio");
+
+    int resultado = sqlite3_open_v2(caminho_banco.c_str(), &db, SQLITE_OPEN_READWRITE | SQLITE_OPEN_CREATE, nullptr);
+    if (resultado != SQLITE_OK) {
+        std::string motivo = (db != nullptr) ? sqlite3_errmsg(db) : "memoria insuficiente";
+        sqlite3_close(db); //aceita nullptr
+        db = nullptr;
+        throw ErroBancoDados("nao foi possivel abrir o banco (" + caminho_banco + "): " + motivo);
+    }
+
+    //se criar as tabelas falhar, o destrutor nao é chamado (o objeto não chegou a ser criado) ai ja fecha aqui
+    try {
+        criar_tabelas();
+    } catch (...) {
+        sqlite3_close(db);
+        db = nullptr;
+        throw;
+    }
+}
+
+//destrutor
+GerenciadorBancoDados::~GerenciadorBancoDados() {
+    sqlite3_close(db);
+}
+
