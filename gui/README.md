@@ -2,7 +2,7 @@
 
 Interface do projeto de **INF112 - Programação II**, implementada em **C++17** e **Qt 6 Widgets**.
 
-> **Situação em 19/11/2026:** o executável foi compilado com sucesso no Windows (Qt 6.12 / MinGW), e a janela **Na Escuta?** foi aberta. O fluxo básico de carregamento WAV, processamento e exportação foi exercitado durante o desenvolvimento; a reprodução original/processada, o botão Parar, as formas de onda e a rolagem também foram confirmados manualmente. **Ainda faltam registros formais e testes abrangentes de todos os filtros e condições de erro.**
+> **Situação de integração em 01/12/2026:** a branch `interface-qt` foi publicada até `6825c14` e a GUI anterior foi testada pelo integrante responsável. Este documento inclui também a integração proposta dos filtros mais recentes da `main` (`35151b7`), ainda sujeita à compilação e aos testes finais no Windows. A compilação do núcleo isolado não substitui o teste da GUI.**
 
 ## Recursos implementados na GUI
 
@@ -15,21 +15,28 @@ Interface do projeto de **INF112 - Programação II**, implementada em **C++17**
 - Exportar pela API `GerenciadorArquivoWav::exportar`, verificando o caminho e pedindo confirmação antes de sobrescrever.
 - Invalidar o resultado anterior quando a entrada ou a configuração da cadeia mudar, evitando exportar dados desatualizados.
 - Exibir mensagens de estado e erros com recursos do Qt (`QMessageBox` e barra de status).
-- Reproduzir áudio original e processado, com botão para interromper a reprodução (Qt Multimedia, quando disponível).
+- Reproduzir áudio original e processado, com pausa, continuação, parada e barra de progresso (Qt Multimedia, quando disponível).
 - Exibir as formas de onda original e processada, usando amostras de `DadosAudio` e desenho em Qt Widgets.
+- Recortar um intervalo opcional com `CortadorAudio`, sem modificar o áudio original carregado.
+- Processar novamente sem precisar selecionar o arquivo original outra vez.
 - Apresentar a identidade visual **Na Escuta?** em preto, branco e cinza, com logo PNG transparente incorporada por recursos Qt (`.qrc`), cabeçalho fixo e área de conteúdo rolável.
 
 ### Filtros mostrados na interface
 
 | Filtro | Integração na GUI | Observação |
 | --- | --- | --- |
-| Ganho de volume | Código presente | Parâmetro em dB convertido para multiplicador |
-| Distorção | Código presente | Intensidade e limite; fator de saída definido na ponte |
-| Reforço de frequência | Código presente | Frequência central e ganho |
-| Limpeza de fala | Código presente | Cortes grave e agudo |
-| Eco / Delay | Indisponível | Permanece sinalizado como recurso futuro; depende de API no núcleo |
+| Ganho de volume | Disponível | Parâmetro em dB convertido para multiplicador |
+| Distorção | Disponível | Intensidade e limite; saída fixa na ponte |
+| Eco / Delay | Disponível | Atraso e repetição |
+| Ganho por canal | Disponível | Exige áudio estéreo |
+| Reforço de frequência | Disponível | Frequência central e ganho |
+| Limpeza de fala | Disponível | Cortes grave e agudo |
+| Normalização de volume | **Nova integração** | Pico-alvo (%) e ganho máximo (dB) |
+| Estéreo para mono | **Nova integração** | O arquivo mantém 2 canais com o mesmo sinal |
 
-**Importante:** a compilação completa passou, mas isso não comprova a qualidade de cada filtro. Volume foi usado no fluxo básico; Distorção, Reforço de frequência, Limpeza de fala e combinações de filtros ainda precisam de testes individuais e conjuntos documentados.
+A ferramenta **Recortar trecho** fica na seção de processamento, fora da cadeia, porque `CortadorAudio` não implementa `FiltroAudio`. A GUI exibe a onda original com **duas alças arrastáveis** para selecionar um intervalo, sincronizadas aos campos de tempo. É possível **manter o trecho selecionado** (com o `CortadorAudio` do núcleo) ou **remover o trecho selecionado** (com uma adaptação local de `DadosAudio::substituir_amostras`, sem alterar `src/` ou `include/`). O recorte pode ser aplicado sozinho; com filtros, é executado antes da cadeia.
+
+Os controles e chamadas das novas integrações são de responsabilidade da GUI. Os algoritmos internos pertencem ao núcleo do grupo.
 
 ## Organização de arquivos
 
