@@ -3,6 +3,7 @@
 #include "filtro_eco.hpp"
 #include "filtro_ganho_canal.hpp"
 #include "filtro_normalizador_volume.hpp"
+#include "filtro_estereo_mono.hpp"
 #include "filtro_limpa_ruido.hpp"
 #include "filtro_realce_freq.hpp"
 #include "filtro_volume.hpp"
@@ -17,6 +18,7 @@ bool filtroDisponivel(TipoFiltro tipo) {
         case TipoFiltro::ReforcoFrequencia:
         case TipoFiltro::LimpezaFala:
         case TipoFiltro::NormalizacaoVolume:
+        case TipoFiltro::EstereoParaMono:
             return true;
         default:
             return false;
@@ -87,6 +89,9 @@ CadeiaMontada montarCadeia(const QList<QVariantList> &itens) {
                 filtro = std::make_unique<FiltroNormalizador>(
                     valorDoItem(dados, 1, def) / 100.0,
                     valorDoItem(dados, 2, def));
+                break;
+            case TipoFiltro::EstereoParaMono:
+                filtro = std::make_unique<FiltroEstereoMono>();
                 break;
             default:
                 break;

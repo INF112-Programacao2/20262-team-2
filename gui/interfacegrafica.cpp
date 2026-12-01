@@ -723,10 +723,11 @@ void InterfaceGrafica::aoAdicionarFiltro() {
                                  "Este filtro ainda nao esta implementado no nucleo.");
         return;
     }
-    if (f.tipo == TipoFiltro::GanhoPorCanal && audioCarregado &&
+    if ((f.tipo == TipoFiltro::GanhoPorCanal ||
+         f.tipo == TipoFiltro::EstereoParaMono) && audioCarregado &&
         audioCarregado->get_num_canais() != 2) {
         QMessageBox::information(this, "Áudio incompatível",
-            "Ganho por Canal requer um WAV estéreo (2 canais).");
+            "Este filtro requer um WAV estéreo (2 canais).");
         return;
     }
 
@@ -969,10 +970,11 @@ void InterfaceGrafica::aoProcessar() {
         const QVariantList dados = listaCadeia->item(i)->data(Qt::UserRole).toList();
         const int indice = dados.isEmpty() ? -1 : dados[0].toInt();
         if (indice >= 0 && indice < catalogoFiltros().size() &&
-            catalogoFiltros()[indice].tipo == TipoFiltro::GanhoPorCanal &&
+            (catalogoFiltros()[indice].tipo == TipoFiltro::GanhoPorCanal ||
+             catalogoFiltros()[indice].tipo == TipoFiltro::EstereoParaMono) &&
             audioCarregado->get_num_canais() != 2) {
             QMessageBox::warning(this, "Áudio incompatível",
-                "A cadeia contém Ganho por Canal, mas o WAV carregado não é estéreo (2 canais).");
+                "A cadeia contém um filtro que requer WAV estéreo (2 canais).");
             return;
         }
     }

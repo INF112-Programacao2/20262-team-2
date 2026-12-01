@@ -15,6 +15,7 @@ enum class TipoFiltro {
     LimpezaFala,
     GanhoPorCanal,
     NormalizacaoVolume,
+    EstereoParaMono,
 };
 
 struct ParametroDef {
@@ -48,6 +49,7 @@ inline const QVector<FiltroDef> &catalogoFiltros() {
             {{"Canal esquerdo", -24, 24, 0, " dB"}, {"Canal direito", -24, 24, 0, " dB"}}},
         {"Normalização de volume", TipoFiltro::NormalizacaoVolume,
             {{"Pico-alvo", 1, 100, 90, " %"}, {"Ganho máximo", 0, 40, 30, " dB"}}},
+        {"Estéreo para mono (mescla canais)", TipoFiltro::EstereoParaMono, {}},
     };
     return filtros;
 }
