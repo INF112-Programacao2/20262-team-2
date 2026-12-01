@@ -57,6 +57,15 @@ class GerenciadorBancoDados {
         GerenciadorBancoDados(GerenciadorBancoDados &&) = delete;
         GerenciadorBancoDados &operator=(GerenciadorBancoDados &&) = delete;
         
+        //cadastra um usuário e devolve o id dele
+        //nome e senha: de 1 a 50 caracteres (o nome não diferencia maiúsculas de minúsculas: "Ana" e "ana" são o mesmo)
+        //lança std::invalid_argument se nome ou senha forem inválidos, e UsuarioJaExiste se o nome já está em uso
+        int64_t cadastrar_usuario(const std::string &nome, const std::string &senha);
+
+        //login: devolve o id do usuário se nome e senha estiverem corretos; lança LoginInvalido caso contrário
+        int64_t autenticar(const std::string &nome, const std::string &senha);
+
+        bool existe_usuario(const std::string &nome);
 };
 
 #endif
