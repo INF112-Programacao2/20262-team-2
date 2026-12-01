@@ -96,3 +96,21 @@ void GerenciadorBancoDados::criar_tabelas() {
              "  senha TEXT NOT NULL" //senha nao pode ser vazia 
              ");");
 }
+
+
+int64_t GerenciadorBancoDados::cadastrar_usuario(const std::string &nome, const std::string &senha) {
+    if (nome.empty() || nome.size() > nome_max)
+        throw std::invalid_argument("O nome de usuario deve ter de 1 a 50 caracteres");
+    if (senha.empty() || senha.size() > senha_max)
+        throw std::invalid_argument("A senha deve ter de 1 a 50 caracteres");
+
+    if (existe_usuario(nome))
+        throw UsuarioJaExiste(nome);
+
+    Comando inserir(db, "INSERT INTO usuario (nome, senha) VALUES (?1, ?2);"); //usa comando inserir colocando os valores de nome e senha como binds que são valores na lista do banco
+    inserir.texto(1, nome);
+    inserir.texto(2, senha);
+    inserir.proxima_linha();
+
+    return static_cast<int64_t>(sqlite3_last_insert_rowid(db)); //retorna o id do usuario cadastrado
+}
