@@ -114,3 +114,10 @@ int64_t GerenciadorBancoDados::cadastrar_usuario(const std::string &nome, const 
 
     return static_cast<int64_t>(sqlite3_last_insert_rowid(db)); //retorna o id do usuario cadastrado
 }
+
+
+bool GerenciadorBancoDados::existe_usuario(const std::string &nome) {
+    Comando buscar(db, "SELECT 1 FROM usuario WHERE nome = ?1;"); //busca a linha correspondente ao nome do usuario
+    buscar.texto(1, nome); //coloca o nome de usuario digitado na bind ?1
+    return buscar.proxima_linha();  //executa a busca na lista, se existir uma linha com o nome de usuario digitado retorna true 
+}
