@@ -75,3 +75,12 @@ GerenciadorBancoDados::~GerenciadorBancoDados() {
     sqlite3_close(db);
 }
 
+//so recebe dados que nao foram digitados/informados pelo usuario, nao tem a protecao de bind que comando tem, ou seja, poderia colocar um comando da sql como entrada e hackear o sistema
+void GerenciadorBancoDados::executar(const char *sql) {
+    char *mensagem = nullptr;
+    if (sqlite3_exec(db, sql, nullptr, nullptr, &mensagem) != SQLITE_OK) { //exec -> faz tudo de uma vez, a diferença pro comando é que nao recebe parametros do usuario
+        std::string motivo = (mensagem != nullptr) ? mensagem : "erro desconhecido";
+        sqlite3_free(mensagem); //quando o exec falha o proprio sql ja cria uma mensagem de erro
+        throw ErroBancoDados(motivo);
+    }
+}
