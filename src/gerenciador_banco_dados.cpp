@@ -121,3 +121,17 @@ bool GerenciadorBancoDados::existe_usuario(const std::string &nome) {
     buscar.texto(1, nome); //coloca o nome de usuario digitado na bind ?1
     return buscar.proxima_linha();  //executa a busca na lista, se existir uma linha com o nome de usuario digitado retorna true 
 }
+
+
+int64_t GerenciadorBancoDados::autenticar(const std::string &nome, const std::string &senha) {
+    //procura um usuário com esse nome e essa senha; se não achar, o login é recusado
+    //(a mensagem é a mesma para "senha errada" e "usuário inexistente")
+    Comando buscar(db, "SELECT id FROM usuario WHERE nome = ?1 AND senha = ?2;"); //denovo usando as binds inves dos valores em si por seguranca contra sql injection
+    buscar.texto(1, nome); //procura so a linha que tem o nome e a senha
+    buscar.texto(2, senha);
+
+    if (!buscar.proxima_linha()) //se não encontrar a linha, ou seja, false, o login não existe com aqueles dados
+        throw LoginInvalido();
+
+    return buscar.coluna_inteiro(0); //se encontrar retorna o id do usuario
+}
