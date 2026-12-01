@@ -24,7 +24,7 @@ class GerenciadorBancoDados {
         class Comando {
             private:
                 sqlite3 *db;
-                sqlite3_stmt *stmt;
+                sqlite3_stmt *stmt; //stmt = statement = comando
 
             public:
                 Comando(sqlite3 *db, const char *sql);
