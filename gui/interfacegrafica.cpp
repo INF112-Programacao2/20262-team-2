@@ -10,11 +10,14 @@
 #endif
 #include "gerenciador_arquivo_WAV.hpp"
 #include "dados_audio.hpp"
+#include "cortador_audio.hpp"
 #include <exception>
 #include <memory>
 #include <stdexcept>
 #include <utility>
 #include <QComboBox>
+#include <QCheckBox>
+#include <QDoubleSpinBox>
 #include <QApplication>
 #include <QAction>
 #include <QCoreApplication>
@@ -194,7 +197,7 @@ InterfaceGrafica::InterfaceGrafica(QWidget *parent) : QMainWindow(parent) {
             padding: 0px 7px;
             color: #F5F5F5;
         }
-        QLineEdit, QComboBox, QSpinBox, QListWidget {
+        QLineEdit, QComboBox, QSpinBox, QDoubleSpinBox, QListWidget {
             color: #F2F2F2;
             background-color: #141414;
             border: 1px solid #4B4B4B;
@@ -202,7 +205,7 @@ InterfaceGrafica::InterfaceGrafica(QWidget *parent) : QMainWindow(parent) {
             padding: 6px 9px;
             selection-background-color: #626262;
         }
-        QLineEdit:focus, QComboBox:focus, QSpinBox:focus, QListWidget:focus {
+        QLineEdit:focus, QComboBox:focus, QSpinBox:focus, QDoubleSpinBox:focus, QListWidget:focus {
             border: 1px solid #C7C7C7;
         }
         QComboBox::drop-down { border: none; width: 25px; }
@@ -353,6 +356,44 @@ InterfaceGrafica::InterfaceGrafica(QWidget *parent) : QMainWindow(parent) {
     layoutFinalizacao->setSpacing(6);
     botaoProcessar = new QPushButton("Processar áudio", grupoFinalizacao);
     botaoProcessar->setObjectName("botaoPrimario");
+    // Recorte é uma ferramenta de edição do núcleo, não um FiltroAudio.
+    // Fica fora da CadeiaFiltros e é aplicado ANTES dos filtros selecionados.
+    QGroupBox *grupoCorte = new QGroupBox("Recortar trecho (opcional)", grupoFinalizacao);
+    QVBoxLayout *layoutCorte = new QVBoxLayout(grupoCorte);
+    caixaCorte = new QCheckBox("Ativar recorte de áudio", grupoCorte);
+    caixaCorte->setObjectName("ativarRecorte");
+    layoutCorte->addWidget(caixaCorte);
+    QHBoxLayout *linhaCorte = new QHBoxLayout();
+    inicioCorte = new QDoubleSpinBox(grupoCorte);
+    inicioCorte->setObjectName("inicioRecorte");
+    inicioCorte->setDecimals(3);
+    inicioCorte->setRange(0.0, 0.0);
+    inicioCorte->setSingleStep(0.1);
+    inicioCorte->setSuffix(" s");
+    inicioCorte->setToolTip("Início do trecho a manter, em segundos.");
+    fimCorte = new QDoubleSpinBox(grupoCorte);
+    fimCorte->setObjectName("fimRecorte");
+    fimCorte->setDecimals(3);
+    fimCorte->setRange(0.0, 0.0);
+    fimCorte->setSingleStep(0.1);
+    fimCorte->setSuffix(" s");
+    fimCorte->setToolTip("Fim do trecho a manter, em segundos.");
+    corteAteOFim = new QCheckBox("Até o fim", grupoCorte);
+    corteAteOFim->setObjectName("recorteAteOFim");
+    corteAteOFim->setChecked(true);
+    linhaCorte->addWidget(new QLabel("Início:", grupoCorte));
+    linhaCorte->addWidget(inicioCorte, 1);
+    linhaCorte->addWidget(new QLabel("Fim:", grupoCorte));
+    linhaCorte->addWidget(fimCorte, 1);
+    linhaCorte->addWidget(corteAteOFim);
+    layoutCorte->addLayout(linhaCorte);
+    QLabel *ajudaCorte = new QLabel(
+        "Conserva somente o intervalo selecionado. O recorte é aplicado antes dos filtros; "
+        "também funciona sozinho.", grupoCorte);
+    ajudaCorte->setObjectName("textoAjuda");
+    ajudaCorte->setWordWrap(true);
+    layoutCorte->addWidget(ajudaCorte);
+    layoutFinalizacao->addWidget(grupoCorte);
     layoutFinalizacao->addWidget(botaoProcessar);
     QLabel *rotuloSaida = new QLabel("Destino do WAV processado:", grupoFinalizacao);
     layoutFinalizacao->addWidget(rotuloSaida);
@@ -507,6 +548,23 @@ InterfaceGrafica::InterfaceGrafica(QWidget *parent) : QMainWindow(parent) {
 
     // ----- Ligações: processamento -----
     connect(botaoProcessar, &QPushButton::clicked, this, &InterfaceGrafica::aoProcessar);
+    // Alterar o intervalo invalida apenas o resultado, sem descartar o WAV original.
+    connect(caixaCorte, &QCheckBox::toggled, this, [this](bool) {
+        invalidarAudioAposAlterarCadeia();
+        atualizarEstado();
+    });
+    connect(corteAteOFim, &QCheckBox::toggled, this, [this](bool) {
+        invalidarAudioAposAlterarCadeia();
+        atualizarEstado();
+    });
+    connect(inicioCorte, &QDoubleSpinBox::valueChanged, this, [this](double) {
+        invalidarAudioAposAlterarCadeia();
+        atualizarEstado();
+    });
+    connect(fimCorte, &QDoubleSpinBox::valueChanged, this, [this](double) {
+        invalidarAudioAposAlterarCadeia();
+        atualizarEstado();
+    });
     connect(campoEntrada, &QLineEdit::textChanged, this, [this]() {
         // Caminho alterado: o audio anterior nao representa mais a entrada selecionada.
 #if GUI_COM_AUDIO
@@ -595,6 +653,28 @@ void InterfaceGrafica::carregar() {
         reprodutor->definirOriginal(*novoAudio);
 #endif
         audioCarregado = std::move(novoAudio);
+        // Novo arquivo: reinicia a seleção de recorte e usa a duração real do WAV.
+        // Bloqueia sinais para não invalidar resultados enquanto atualiza o formulário.
+        caixaCorte->blockSignals(true);
+        inicioCorte->blockSignals(true);
+        fimCorte->blockSignals(true);
+        corteAteOFim->blockSignals(true);
+        const auto canais = audioCarregado->get_num_canais();
+        const auto taxa = audioCarregado->get_sample_rate();
+        const double duracaoSegundos = (canais > 0 && taxa > 0)
+            ? static_cast<double>(audioCarregado->get_num_amostras())
+                / (static_cast<double>(canais) * taxa)
+            : 0.0;
+        caixaCorte->setChecked(false);
+        inicioCorte->setRange(0.0, duracaoSegundos);
+        fimCorte->setRange(0.0, duracaoSegundos);
+        inicioCorte->setValue(0.0);
+        fimCorte->setValue(duracaoSegundos);
+        corteAteOFim->setChecked(true);
+        caixaCorte->blockSignals(false);
+        inicioCorte->blockSignals(false);
+        fimCorte->blockSignals(false);
+        corteAteOFim->blockSignals(false);
         ondaOriginal->definirAudio(*audioCarregado);
         const QFileInfo entrada(caminho);
         if (campoSaida->text().trimmed().isEmpty() ||
@@ -894,10 +974,22 @@ void InterfaceGrafica::atualizarBotoesCadeia() {
 }
 
 // ---------- Processamento ----------
-// O botão Processar só fica ativo com um arquivo carregado e ao menos um filtro na cadeia.
+// Processar requer um WAV e pelo menos uma operação: filtro OU recorte.
+void InterfaceGrafica::atualizarControlesCorte() {
+    const bool disponivel = !ocupado && arquivoCarregado && audioCarregado;
+    caixaCorte->setEnabled(disponivel);
+    const bool ativo = disponivel && caixaCorte->isChecked();
+    inicioCorte->setEnabled(ativo);
+    corteAteOFim->setEnabled(ativo);
+    fimCorte->setEnabled(ativo && !corteAteOFim->isChecked());
+}
+
 void InterfaceGrafica::atualizarEstado() {
-    bool temCadeia = listaCadeia->count() > 0;
-    botaoProcessar->setEnabled(!ocupado && arquivoCarregado && audioCarregado && temCadeia);
+    const bool temCadeia = listaCadeia->count() > 0;
+    const bool temCorte = caixaCorte->isChecked();
+    botaoProcessar->setEnabled(!ocupado && arquivoCarregado && audioCarregado &&
+                               (temCadeia || temCorte));
+    atualizarControlesCorte();
     botaoExportar->setEnabled(!ocupado && audioResultado && audioProcessado);
 #if GUI_COM_AUDIO
     botaoOuvirOriginal->setEnabled(reprodutor && reprodutor->temOriginal());
@@ -944,8 +1036,8 @@ void InterfaceGrafica::atualizarEstado() {
 
     if (!arquivoCarregado || !audioCarregado)
         botaoProcessar->setToolTip("Carregue um arquivo .wav primeiro.");
-    else if (!temCadeia)
-        botaoProcessar->setToolTip("Adicione ao menos um filtro à cadeia.");
+    else if (!temCadeia && !temCorte)
+        botaoProcessar->setToolTip("Adicione um filtro ou ative o recorte.");
     else
         botaoProcessar->setToolTip("");
 }
@@ -959,11 +1051,28 @@ void InterfaceGrafica::definirOcupado(bool ocupado) {
 
 void InterfaceGrafica::aoProcessar() {
     if (ocupado) return;
-    int quantidade = listaCadeia->count();
-    if (!arquivoCarregado || !audioCarregado || quantidade == 0) {   // proteção extra: o botão já deveria estar desabilitado
+    const int quantidade = listaCadeia->count();
+    const bool recortar = caixaCorte->isChecked();
+    if (!arquivoCarregado || !audioCarregado || (quantidade == 0 && !recortar)) {
         QMessageBox::warning(this, "Atenção",
-            "Carregue um arquivo .wav e adicione ao menos um filtro à cadeia.");
+            "Carregue um WAV e adicione um filtro ou ative o recorte.");
         return;
+    }
+    // Validação de parâmetros da GUI. O núcleo mantém sua própria validação.
+    if (recortar) {
+        const auto canais = audioCarregado->get_num_canais();
+        const auto taxa = audioCarregado->get_sample_rate();
+        const double duracaoMs = (canais > 0 && taxa > 0)
+            ? 1000.0 * static_cast<double>(audioCarregado->get_num_amostras())
+                / (static_cast<double>(canais) * taxa)
+            : 0.0;
+        const double inicioMs = inicioCorte->value() * 1000.0;
+        const double fimMs = fimCorte->value() * 1000.0;
+        if (inicioMs >= duracaoMs || (!corteAteOFim->isChecked() && fimMs <= inicioMs)) {
+            QMessageBox::warning(this, "Intervalo inválido",
+                "Escolha um início anterior à duração do áudio e um fim maior que o início.");
+            return;
+        }
     }
 
     for (int i = 0; i < quantidade; ++i) {
@@ -1006,7 +1115,7 @@ void InterfaceGrafica::aoProcessar() {
                               "Nao foi possivel criar a cadeia de filtros.");
         return;
     }
-    if (montada.cadeia->get_quantidade() == 0) {
+    if (montada.cadeia->get_quantidade() == 0 && !recortar) {
         QMessageBox::warning(this, "Filtros indisponíveis",
             "Nenhum filtro da cadeia existe ainda no núcleo do projeto:\n\n- "
             + montada.ignorados.join("\n- "));
@@ -1031,7 +1140,8 @@ void InterfaceGrafica::aoProcessar() {
     ondaProcessada->limpar();
     statusBar()->showMessage("Processando áudio, aguarde...");
 
-    QProgressDialog progresso("Aplicando filtros ao áudio...", QString(), 0, 0, this);
+    QProgressDialog progresso(recortar ? "Recortando áudio..." : "Aplicando filtros ao áudio...",
+                              QString(), 0, 0, this);
     progresso.setWindowTitle("Processamento em andamento");
     progresso.setCancelButton(nullptr);
     progresso.setWindowModality(Qt::ApplicationModal);
@@ -1047,13 +1157,24 @@ void InterfaceGrafica::aoProcessar() {
         auto resultado = GerenciadorArquivoWav::carregar(entrada.toStdString());
         if (!resultado)
             throw std::runtime_error("Não foi possível ler o WAV original para reprocessar.");
-        montada.cadeia->processar(*resultado);
+        if (recortar) {
+            // CortadorAudio altera a duração; ele NÃO é inserido na CadeiaFiltros.
+            CortadorAudio::cortar(*resultado, inicioCorte->value() * 1000.0,
+                corteAteOFim->isChecked() ? CortadorAudio::ate_o_fim
+                                         : fimCorte->value() * 1000.0);
+        }
+        if (montada.cadeia->get_quantidade() > 0)
+            montada.cadeia->processar(*resultado);
         audioResultado = std::move(resultado);
         ondaProcessada->definirAudio(*audioResultado);
         audioProcessado = true;
+        const int quantidadeAplicada = montada.cadeia->get_quantidade();
+        const QString operacao = recortar
+            ? (quantidadeAplicada > 0 ? "recortado e processado" : "recortado")
+            : "processado";
         statusBar()->showMessage(
-            QString("Áudio processado com %1 filtro(s); %2 ignorado(s). Pronto para exportar.")
-                .arg(montada.cadeia->get_quantidade()).arg(montada.ignorados.size()));
+            QString("Áudio %1 com %2 filtro(s); %3 ignorado(s). Pronto para exportar.")
+                .arg(operacao).arg(quantidadeAplicada).arg(montada.ignorados.size()));
     } catch (const std::exception &erro) {
         mensagemErro = QString::fromUtf8(erro.what());
     } catch (...) {

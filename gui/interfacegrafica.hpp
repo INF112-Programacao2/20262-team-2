@@ -11,6 +11,8 @@ class QDropEvent;
 class QMenu;
 class QTimer;
 class QComboBox;
+class QCheckBox;
+class QDoubleSpinBox;
 class QSlider;
 class QLabel;
 class QListWidget;
@@ -53,6 +55,7 @@ private:
     void atualizarMenuRecentes();
     void registrarArquivoRecente(const QString &caminho);
     void atualizarProgressoReproducao();
+    void atualizarControlesCorte();
 
     // Arquivos
     QLineEdit *campoEntrada;
@@ -80,6 +83,10 @@ private:
 
     // Processamento
     QPushButton *botaoProcessar;
+    QCheckBox *caixaCorte;
+    QCheckBox *corteAteOFim;
+    QDoubleSpinBox *inicioCorte;
+    QDoubleSpinBox *fimCorte;
     VisualizacaoOnda *ondaOriginal;
     VisualizacaoOnda *ondaProcessada;
     QPushButton *botaoOuvirOriginal;
