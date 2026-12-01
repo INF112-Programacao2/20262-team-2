@@ -37,8 +37,26 @@ class GerenciadorBancoDados {
                 int64_t coluna_inteiro(int posicao);                   //lê a coluna da linha atual (começa em 0)
         };
 
+        //variaveis constantes que limitam nome e senha
+        static constexpr uint32_t nome_max = 50;
+        static constexpr uint32_t senha_max = 50;
 
+        void executar(const char *sql);  //executa um comando simples, sem parâmetros nem resultado
+        void criar_tabelas(); //gera a tabela do banco
 
+        public:
+
+        //abre o banco no arquivo indicado (cria se não existir); ":memory:" cria um banco temporário só na memória (útil em testes)
+        //lança ErroBancoDados se não conseguir abrir
+        explicit GerenciadorBancoDados(const std::string &caminho_banco);
+        ~GerenciadorBancoDados();
+
+        //a classe é dona da conexão com o banco: não pode ser copiada nem movida
+        GerenciadorBancoDados(const GerenciadorBancoDados &) = delete;
+        GerenciadorBancoDados &operator=(const GerenciadorBancoDados &) = delete;
+        GerenciadorBancoDados(GerenciadorBancoDados &&) = delete;
+        GerenciadorBancoDados &operator=(GerenciadorBancoDados &&) = delete;
+        
 };
 
 #endif
