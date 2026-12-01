@@ -14,6 +14,7 @@ enum class TipoFiltro {
     ReforcoFrequencia,
     LimpezaFala,
     GanhoPorCanal,
+    NormalizacaoVolume,
 };
 
 struct ParametroDef {
@@ -45,6 +46,8 @@ inline const QVector<FiltroDef> &catalogoFiltros() {
             {{"Corte grave", 100, 1000, 300, " Hz"}, {"Corte agudo", 1200, 6000, 3400, " Hz"}}},
         {"Ganho por canal (estéreo)", TipoFiltro::GanhoPorCanal,
             {{"Canal esquerdo", -24, 24, 0, " dB"}, {"Canal direito", -24, 24, 0, " dB"}}},
+        {"Normalização de volume", TipoFiltro::NormalizacaoVolume,
+            {{"Pico-alvo", 1, 100, 90, " %"}, {"Ganho máximo", 0, 40, 30, " dB"}}},
     };
     return filtros;
 }
