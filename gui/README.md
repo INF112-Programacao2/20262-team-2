@@ -2,7 +2,7 @@
 
 Interface do projeto de **INF112 - Programação II**, implementada em **C++17** e **Qt 6 Widgets**.
 
-> **Integração de perfis e presets (02/12/2026):** os controles da GUI utilizam `GerenciadorBancoDados` e `FabricaFiltros` da `main` (`ce05e7e`). O código requer SQLite3 na compilação. A execução da janela Qt no Windows ainda deve ser validada pelo responsável antes do commit.
+> **Estado verificado em 02/12/2026:** a GUI foi integrada à `main` pelo Pull Request #1. A compilação e a execução no Windows foram validadas com Qt 6.12, MinGW e SQLite3. Cadastro/login, salvamento, persistência após reiniciar e restauração dos presets também foram testados manualmente. **Ainda falta validar uma compilação do zero em uma pasta extraída do ZIP e em outra máquina.**
 
 ## Recursos implementados na GUI
 
@@ -31,8 +31,8 @@ Interface do projeto de **INF112 - Programação II**, implementada em **C++17**
 | Ganho por canal | Disponível | Exige áudio estéreo |
 | Reforço de frequência | Disponível | Frequência central e ganho |
 | Limpeza de fala | Disponível | Cortes grave e agudo |
-| Normalização de volume | **Nova integração** | Pico-alvo (%) e ganho máximo (dB) |
-| Estéreo para mono | **Nova integração** | O arquivo mantém 2 canais com o mesmo sinal |
+| Normalização de volume | Disponível | Pico-alvo (%) e ganho máximo (dB) |
+| Estéreo para mono | Disponível | O arquivo mantém 2 canais com o mesmo sinal |
 
 A ferramenta **Recortar trecho** fica na seção de processamento, fora da cadeia, porque `CortadorAudio` não implementa `FiltroAudio`. A GUI exibe a onda original com **duas alças arrastáveis** para selecionar um intervalo, sincronizadas aos campos de tempo. É possível **manter o trecho selecionado** (com o `CortadorAudio` do núcleo) ou **remover o trecho selecionado** (com uma adaptação local de `DadosAudio::substituir_amostras`, sem alterar `src/` ou `include/`). O recorte pode ser aplicado sozinho; com filtros, é executado antes da cadeia.
 
@@ -51,30 +51,45 @@ Os controles e chamadas das novas integrações são de responsabilidade da GUI.
 | `visualizacao_onda.hpp` | Representação gráfica de amplitude, calculada a partir das amostras |
 | `identidade_visual.qrc` / `assets/logo_na_escuta.png` | Logo transparente incorporada ao executável |
 | `TESTES_GUI.md` | Plano de testes manuais, critérios de aprovação e evidências |
+| `TESTES_BANCO_GUI.md` | Casos de teste para autenticação e persistência de presets |
+| `preset_conversao_gui.hpp` | Conversão e validação dos parâmetros armazenados nos presets |
 
 A interface utiliza os contratos públicos de `DadosAudio`, `GerenciadorArquivoWav` e `CadeiaFiltros`, mas não implementa as regras de leitura e escrita WAV nem os algoritmos de processamento digital.
 
-## Ferramentas
+## Dependências e ferramentas
 
-- Qt 6 com módulo **Widgets** (compilador compatível com a mesma instalação do Qt).
-- Qt **Multimedia** para ouvir os áudios na própria aplicação. O projeto permite compilar sem esse módulo, mas a reprodução fica indisponível nesse caso.
-- CMake 3.16 ou superior.
-- Ninja.
-- Compilador com suporte a C++17.
+- **Qt 6 Widgets**, instalado com um compilador compatível (no Windows testado: Qt 6.12.0 / MinGW 13.1).
+- **Qt 6 Multimedia** para reprodução de áudio. Se indisponível, a compilação pode ocorrer sem reprodução, conforme a configuração do CMake.
+- **SQLite3 de desenvolvimento**, com `sqlite3.h` e biblioteca compatível com o compilador; a DLL também deve estar acessível em tempo de execução no Windows.
+- **CMake** (mínimo indicado no `CMakeLists.txt`: 3.16) e **Ninja**.
+- Compilador **C++17** e terminal para executar os comandos.
 
-### Windows (Git Bash, a partir da raiz do repositório)
+> **Importante para a apresentação:** baixar o ZIP da `main` fornece o **código-fonte**, não instala o Qt, o SQLite3, o compilador, o CMake ou o Ninja. Essas ferramentas precisam estar previamente instaladas na máquina do professor, ou o ambiente deve ser combinado com antecedência. O `Makefile` da raiz constrói o **programa de terminal**; os comandos abaixo constroem a **GUI Qt**.
 
-Ajuste as versões conforme a sua instalação; os caminhos abaixo correspondem ao ambiente utilizado no desenvolvimento:
+### Windows — Git Bash, a partir do ZIP da `main`
+
+1. Instale Qt 6 com **Widgets** e **Multimedia**, incluindo o kit **MinGW** correspondente, além de CMake e Ninja. No ambiente testado: Qt `6.12.0/mingw_64`, MinGW `13.1` e ferramentas em `C:/Qt/Tools/`.
+2. Instale o pacote **SQLite3 para MINGW64**, compatível com o kit Qt indicado, usando o terminal do MSYS2: `pacman -S --needed mingw-w64-x86_64-sqlite3`. Esse pacote fornece `sqlite3.h`, a biblioteca de importação e a DLL. Não confunda o kit **MINGW64** com **UCRT64** ao escolher as bibliotecas.
+3. Extraia o ZIP da `main` e, se necessário, **renomeie a pasta extraída para `NaEscuta`** em `C:\dev\NaEscuta` para evitar problemas com nomes de pasta que contenham caracteres especiais. Abra um Git Bash e entre **na raiz extraída** (onde estão `README.md`, `Makefile` e `gui/`).
+4. Ajuste os caminhos abaixo se as versões forem diferentes e execute, na ordem:
 
 ```bash
-export PATH="/c/Qt/Tools/CMake_64/bin:/c/Qt/Tools/Ninja:/c/Qt/Tools/mingw1310_64/bin:/c/Qt/6.12.0/mingw_64/bin:$PATH"
+cd /c/dev/NaEscuta
 
-cmake -S gui -B build-gui -G Ninja -DCMAKE_PREFIX_PATH=C:/Qt/6.12.0/mingw_64
-cmake --build build-gui
+export PATH="/c/Qt/Tools/CMake_64/bin:/c/Qt/Tools/Ninja:/c/Qt/Tools/mingw1310_64/bin:/c/Qt/6.12.0/mingw_64/bin:/c/msys64/mingw64/bin:$PATH"
+
+cmake -S gui -B build-gui -G Ninja \
+  -DCMAKE_PREFIX_PATH=C:/Qt/6.12.0/mingw_64 \
+  -DSQLite3_INCLUDE_DIR=C:/msys64/mingw64/include \
+  -DSQLite3_LIBRARY=C:/msys64/mingw64/lib/libsqlite3.dll.a
+
+cmake --build build-gui --target gui
 ./build-gui/gui.exe
 ```
 
-No Windows usado no desenvolvimento, o alvo `gui` compilou com sucesso e o executável abriu. Se houver erro em uma nova versão do núcleo, ele ainda poderá impedir a geração de `gui.exe`.
+> No Windows do desenvolvimento, a GUI **só abriu corretamente quando os diretórios das DLLs do Qt, MinGW e SQLite3 estavam no `PATH`**. Por isso o comando `export PATH=...` também é necessário na execução, não apenas na compilação. Mantenha o terminal aberto ao iniciar o aplicativo.
+
+**Resultado já testado:** a compilação terminou em `Linking CXX executable gui.exe`; a janela abriu e o cadastro/login e os presets funcionaram. **Resultado ainda pendente:** repetir os comandos acima, do zero, com um ZIP recém-extraído em um ambiente limpo. Não confunda os dois tipos de validação.
 
 ### Verificar somente a compilação da interface
 
@@ -91,31 +106,35 @@ geração Qt MOC. **Não compila `src/`, não vincula o programa e não executa
 testes de processamento ou exportação**. Um resultado sem erros confirma
 somente a compilação isolada das unidades da GUI, não o funcionamento final.
 
-Para compilar e testar o programa completo, utilize o alvo normal:
+Para compilar e executar o programa completo, utilize o alvo normal **depois de configurar as dependências e o `PATH` conforme a seção Windows/Linux**:
 
 ```bash
 cmake --build build-gui --target gui
-./build-gui/gui.exe
+./build-gui/gui.exe  # Windows (Git Bash)
+# ./build-gui/gui    # Linux
 ```
 
-### Linux (Ubuntu / Debian)
+### Linux (Ubuntu / Debian — não validado nesta versão)
 
 ```bash
-sudo apt install qt6-base-dev cmake ninja-build g++
+sudo apt update
+sudo apt install qt6-base-dev qt6-multimedia-dev libsqlite3-dev cmake ninja-build g++
 cmake -S gui -B build-gui -G Ninja
-cmake --build build-gui
+cmake --build build-gui --target gui
 ./build-gui/gui
 ```
 
-Os comandos de Linux são orientações de configuração e **não representam um teste bem-sucedido desta versão**.
+A lista de pacotes depende da versão da distribuição. **Esses comandos são uma orientação, não um teste aprovado**. Antes da apresentação em Linux, realizar uma compilação limpa e verificar também diferenças de maiúsculas/minúsculas em nomes de arquivos (`#include`).
 
 ## Como validar
 
-O roteiro de casos de teste está em [`TESTES_GUI.md`](TESTES_GUI.md). Registre os resultados reais, principalmente em carregamento, aplicação de cada filtro, reprodução, formas de onda, estados da interface e exportação/reabertura de WAV. Os testes exploratórios relatados durante o desenvolvimento não substituem o preenchimento de resultados e evidências no roteiro.
+Consulte [`TESTES_GUI.md`](TESTES_GUI.md) e [`TESTES_BANCO_GUI.md`](TESTES_BANCO_GUI.md). **Testes manuais concluídos em 02/12/2026, no Windows:** abertura da GUI; cadastro/login; salvamento de preset; persistência após fechar e reabrir; recuperação de filtros, ordem e parâmetros. A compilação e a execução do programa de terminal via `Makefile` também foram executadas após um ajuste local para vincular SQLite3.
 
-### Escopo da branch
+**Não declarar como aprovados sem realizar:** instalação e compilação a partir de ZIP limpo, execução em outra máquina, execução Linux, todos os casos de erro, isolamento entre contas e toda a lista de testes exploratórios.
 
-A branch `interface-qt` e responsavel apenas pelos arquivos da interface. Problemas encontrados no núcleo devem ser comunicados a quem mantem `src/` e `include/`, sem alterações nesses diretorios.
+### Organização das responsabilidades
+
+A interface está em `gui/`; processamento WAV, filtros e persistência estão em `src/` e `include/` e são mantidos pela equipe. A antiga branch `interface-qt` foi integrada à `main` pelo PR #1; alterações futuras precisam ser testadas em conjunto com o núcleo.
 
 ## Identidade visual
 
@@ -138,22 +157,11 @@ externos ao distribuir o programa.
 - A GUI representa os filtros com até **dois sliders inteiros**. Presets externos que usem parâmetros decimais, redução personalizada de Distorção, largura de Realce diferente da padrão ou valores fora do catálogo são **recusados com aviso**, para evitar alterar o processamento silenciosamente. A cadeia que já estava na tela permanece intacta.
 - O recorte visual não integra a `CadeiaFiltros`: ele **não é armazenado** nos presets. Somente os filtros e seus parâmetros são salvos, conforme a API disponibilizada pelo banco.
 
-### Dependência adicional para compilar no Windows
+### SQLite3 e execução em outras máquinas
 
-É necessário disponibilizar **SQLite3 de desenvolvimento** (arquivo `sqlite3.h` e biblioteca para o mesmo compilador MinGW do Qt) além de Qt6, CMake e Ninja. O CMake usa `find_package(SQLite3 REQUIRED)` e vincula `SQLite::SQLite3` ao núcleo. Dependendo da distribuição, a DLL de SQLite também precisará estar acessível ao executar `gui.exe`.
+O CMake utiliza `find_package(SQLite3 REQUIRED)` e vincula `SQLite::SQLite3`. Para instalar a biblioteca correta no Windows, siga o procedimento **Windows — Git Bash, a partir do ZIP da `main`**, apresentado acima. Os caminhos concretos do ambiente testado já estão incluídos naquele comando; em outra máquina, ajuste-os para a instalação local.
 
-Se o CMake não localizar a dependência automaticamente, informe os caminhos concretos:
-
-```bash
-cmake -S gui -B /c/dev/NaEscuta-Build-Banco -G Ninja \
-  -DCMAKE_PREFIX_PATH=C:/Qt/6.12.0/mingw_64 \
-  -DSQLite3_INCLUDE_DIR=C:/caminho/compativel/include \
-  -DSQLite3_LIBRARY=C:/caminho/compativel/lib/libsqlite3.a \
-  -DCMAKE_SUPPRESS_REGENERATION=ON
-cmake --build /c/dev/NaEscuta-Build-Banco --target gui
-```
-
-**Atenção:** esses dois caminhos de SQLite são ilustrativos. Use os caminhos reais de uma instalação compatível; não cole o exemplo sem ajustá-los. Uma biblioteca de Visual Studio não é intercambiável com a biblioteca esperada por MinGW.
+Se `gui.exe` compilar mas não abrir, confira se as DLLs de **Qt**, **MinGW** e **SQLite3** estão no `PATH`. Um ZIP com o código-fonte não inclui essas DLLs nem um executável pronto.
 
 ### Testes mínimos de aceitação (GUI)
 
@@ -167,8 +175,8 @@ cmake --build /c/dev/NaEscuta-Build-Banco --target gui
 8. Entrar como outro usuário e confirmar que os presets da primeira conta não aparecem.
 9. Confirmar que o restante da GUI (player, recorte visual, filtros, exportação) continua funcionando.
 
-**Pendência da equipe (fora da GUI):** atualizar o build do console (`Makefile`) para compilar/vincular SQLite3; revisar o armazenamento de senhas caso o projeto seja utilizado além da demonstração acadêmica.
+**Observação da equipe:** o programa de terminal deve vincular SQLite3 com `-lsqlite3` no `Makefile`; essa alteração já foi compilada e executada **localmente** no Windows durante a preparação da apresentação, mas precisa ser publicada e novamente validada a partir do ZIP atualizado. Rever o armazenamento de senhas antes de qualquer utilização fora da demonstração acadêmica.
 
-### Organização visual da biblioteca (patch 30)
+### Organização visual da conta e dos presets
 
-O cabeçalho agora exibe **Entrar / Cadastrar** quando desconectado e **Meus presets** após a autenticação, além de **Sair** para desconectar. O formulário de login/cadastro é independente da janela de presets. A janela **Meus presets** abre automaticamente ao autenticar e permite salvar, aplicar e excluir cadeias. A seção **04 · Cadeia de filtros** permanece dedicada à edição dos filtros. Após aplicar um preset, a janela fecha para mostrar a cadeia restaurada. O banco e o processamento não foram alterados. (Patch 31.)
+O cabeçalho exibe **Entrar / Cadastrar** quando desconectado e **Meus presets** após a autenticação, além de **Sair** para desconectar. O formulário de login/cadastro é independente da janela de presets. A janela **Meus presets** abre automaticamente ao autenticar e permite salvar, aplicar e excluir cadeias. A seção **04 · Cadeia de filtros** permanece dedicada à edição dos filtros. Após aplicar um preset, a janela fecha para mostrar a cadeia restaurada.
