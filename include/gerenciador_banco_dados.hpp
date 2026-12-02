@@ -3,6 +3,8 @@
 
 #include <cstdint>
 #include <string>
+#include <memory>
+#include "cadeia_filtros.hpp"
 
 //declarações antecipadas: evita incluir o sqlite3.h em quem usa esta classe
 struct sqlite3;
@@ -35,6 +37,8 @@ class GerenciadorBancoDados {
                 void texto(int posicao, const std::string &valor);    //preenche o parâmetro número "posicao" (começa em 1)
                 bool proxima_linha();                                  //true = há uma linha de resultado; false = acabou
                 int64_t coluna_inteiro(int posicao);                   //lê a coluna da linha atual (começa em 0)
+                std::string coluna_texto(int posicao);                 //lê a coluna da linha atual (começa em 0)
+                void inteiro(int posicao, int64_t valor);
         };
 
         //variaveis constantes que limitam nome e senha
@@ -43,6 +47,10 @@ class GerenciadorBancoDados {
 
         void executar(const char *sql);  //executa um comando simples, sem parâmetros nem resultado
         void criar_tabelas(); //gera a tabela do banco
+
+         
+        bool existe_id_usuario(int64_t id_usuario);
+        int64_t buscar_id_preset(int64_t id_usuario, const std::string &nome); //devolve 0 se o preset não existe
 
         public:
 
@@ -57,6 +65,8 @@ class GerenciadorBancoDados {
         GerenciadorBancoDados(GerenciadorBancoDados &&) = delete;
         GerenciadorBancoDados &operator=(GerenciadorBancoDados &&) = delete;
         
+
+        //---------------- usuários ----------------
         //cadastra um usuário e devolve o id dele
         //nome e senha: de 1 a 50 caracteres (o nome não diferencia maiúsculas de minúsculas: "Ana" e "ana" são o mesmo)
         //lança std::invalid_argument se nome ou senha forem inválidos, e UsuarioJaExiste se o nome já está em uso
@@ -66,6 +76,27 @@ class GerenciadorBancoDados {
         int64_t autenticar(const std::string &nome, const std::string &senha);
 
         bool existe_usuario(const std::string &nome);
+
+        //---------------- presets ----------------
+
+        //salva a cadeia como um preset do usuário; se o usuário já tem um preset com esse nome, ele é substituido pelo novo
+        //(use existe_preset antes se quiser pedir confirmação). A gravação se algo falhar, nada muda
+        //nome do preset: de 1 a 50 caracteres (sem diferenciar maiúsculas de minúsculas)
+        //lança std::invalid_argument se o nome for inválido ou se a cadeia tiver outra cadeia dentro,
+        //e ErroBancoDados se o usuário não existir
+        void salvar_preset(int64_t id_usuario, const std::string &nome, const CadeiaFiltros &cadeia);
+
+        //recria a cadeia de filtros salva (os filtros voltam na mesma ordem e com os mesmos parâmetros)
+        //lança PresetNaoEncontrado se o usuário não tem esse preset, e ErroBancoDados se o preset estiver corrompido
+        std::unique_ptr<CadeiaFiltros> carregar_preset(int64_t id_usuario, const std::string &nome);
+
+        bool existe_preset(int64_t id_usuario, const std::string &nome);
+
+        //devolve os nomes dos presets do usuário em ordem alfabética; "quantidade" recebe quantos são
+        std::unique_ptr<std::string[]> listar_presets(int64_t id_usuario, uint32_t &quantidade);
+
+        //apaga o preset do usuário (e os filtros dele); devolve false se ele não existe
+        bool excluir_preset(int64_t id_usuario, const std::string &nome);
 };
 
 #endif
