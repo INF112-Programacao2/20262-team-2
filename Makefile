@@ -1,4 +1,5 @@
 CXX      = g++
+LDLIBS   = -lsqlite3
 TARGET   = processador_audio
 BUILD    = build
 
@@ -13,7 +14,7 @@ DEPS = $(OBJS:.o=.d)
 all: $(TARGET)
 
 $(TARGET): $(OBJS)
-	$(CXX) $(CXXFLAGS) -o $@ $(OBJS)
+	$(CXX) $(CXXFLAGS) -o $@ $(OBJS) $(LDLIBS)
 
 # compila cada .cpp para build/<mesmo caminho>.o (cria a pasta se nao existir)
 $(BUILD)/%.o: %.cpp

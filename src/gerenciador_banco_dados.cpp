@@ -78,6 +78,9 @@ GerenciadorBancoDados::GerenciadorBancoDados(const std::string &caminho_banco)
 
     //se criar as tabelas falhar, o destrutor nao é chamado (o objeto não chegou a ser criado) ai ja fecha aqui
     try {
+        // No SQLite, as chaves estrangeiras precisam ser ativadas por conexao.
+        // Isso permite ON DELETE CASCADE ao substituir ou excluir um preset.
+        executar("PRAGMA foreign_keys = ON;");
         criar_tabelas();
     } catch (...) {
         sqlite3_close(db);
