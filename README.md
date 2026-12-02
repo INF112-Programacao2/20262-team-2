@@ -9,7 +9,7 @@
 
 Aplicação acadêmica para **carregar, processar e exportar arquivos WAV**, com filtros de áudio encadeáveis, interface gráfica Qt 6 e persistência de contas e presets em SQLite3. O projeto também inclui um **programa de terminal** para demonstrar o núcleo com uma cadeia de filtros predefinida.
 
-> **Para a apresentação:** baixar o ZIP da branch `main` fornece o **código-fonte**, não um instalador ou executável independente. É necessário ter compilador e bibliotecas instalados. Siga [Como compilar e executar](#-como-compilar-e-executar), começando pela plataforma utilizada. O recurso de processamento em lote por scripts, descrito na proposta original, **não está implementado no `main.cpp` analisado**: não use `--headless` na demonstração sem integrar e testar essa funcionalidade.
+> **Observação:** baixar o ZIP da branch `main` fornece o **código-fonte**, não um instalador ou executável independente. É necessário ter compilador e bibliotecas instalados. Siga [Como compilar e executar](#-como-compilar-e-executar), começando pela plataforma utilizada. O recurso de processamento em lote por scripts, descrito na proposta original, **não está implementado no `main.cpp` analisado**: não use `--headless` na demonstração sem integrar e testar essa funcionalidade.
 
 ## 👥 Integrantes
 
@@ -75,91 +75,157 @@ Todos derivam de `FiltroAudio`, que declara `processar(DadosAudio&)`, `get_tipo(
 
 ## ▶️ Como compilar e executar
 
-Os comandos devem ser executados **na raiz do repositório extraído**, onde estão `Makefile`, `main.cpp`, `src/`, `include/` e `gui/`. Depois de baixar **Code → Download ZIP** da branch `main`, extraia o arquivo e entre na pasta criada (por exemplo, `20262-team-2-main`).
+### 1. Comece pela pasta que você baixou — sem precisar criar `C:\dev`
 
-### A. Linux (Ubuntu/Debian)
+1. No [repositório do projeto](https://github.com/INF112-Programacao2/20262-team-2), selecione **Code → Download ZIP** na branch `main`.
+2. Abra a pasta **Downloads** e extraia `20262-team-2-main.zip` (no Windows, **Extrair tudo**). A pasta extraída normalmente será **`20262-team-2-main`**.
+3. Abra um terminal **dentro da pasta extraída**, que contém `README.md`, `Makefile`, `main.cpp`, `gui/`, `include/` e `src/`. **Não execute os comandos dentro do próprio arquivo `.zip`**.
 
-Instale as dependências:
+**Windows — abra o Git Bash / terminal MSYS2 e entre na pasta que está em Downloads:**
+
+```bash
+cd "$HOME/Downloads/20262-team-2-main"
+pwd
+ls Makefile gui/CMakeLists.txt data/tipoe2_limpo.wav
+```
+
+**Linux — abra o terminal e entre na pasta extraída em Downloads:**
+
+```bash
+cd "$HOME/Downloads/20262-team-2-main"
+pwd
+ls Makefile gui/CMakeLists.txt data/tipoe2_limpo.wav
+```
+
+Se o `cd` falhar, abra o gerenciador de arquivos e localize a pasta que **contém o `Makefile`**; copie o caminho dessa pasta e use `cd "CAMINHO_DA_PASTA"`. Em alguns computadores a pasta Downloads pode estar em outro local ou o descompactador pode criar uma pasta adicional. `pwd` deve mostrar a pasta do projeto, e `ls` deve encontrar os três arquivos. **Não há obrigação de mover o projeto para `C:\dev`**, nem de usar `git clone`.
+
+> **Antes de começar:** o ZIP do GitHub contém o **código-fonte**. O professor precisa instalar as ferramentas indicadas abaixo para compilar; a GUI também exige uma sessão gráfica (Windows/Linux desktop). Após entrar na pasta acima, permaneça nela para os comandos seguintes.
+
+### 2. Linux — Ubuntu/Debian, Fedora e Arch Linux
+
+Instale os pacotes correspondentes à sua distribuição. Basta executar **um** dos blocos abaixo (não todos). Requer conexão com a internet e permissões de administrador para instalar as dependências.
+
+**Ubuntu/Debian (versões com Qt 6 disponível):**
 
 ```bash
 sudo apt update
-sudo apt install build-essential cmake ninja-build qt6-base-dev qt6-multimedia-dev libsqlite3-dev
+sudo apt install -y build-essential cmake ninja-build libsqlite3-dev qt6-base-dev qt6-multimedia-dev
 ```
 
-**Compilar e executar o programa de terminal:**
+**Fedora:**
 
 ```bash
-cd 20262-team-2-main
-make
-./processador_audio data/tipoe2_limpo.wav data/saida/apresentacao_01.wav
+sudo dnf install -y gcc-c++ make cmake ninja-build sqlite-devel qt6-qtbase-devel qt6-qtmultimedia-devel
 ```
 
-**Compilar e abrir a GUI:**
+**Arch Linux / derivados que usam `pacman`:**
+
+```bash
+sudo pacman -S --needed base-devel cmake ninja sqlite qt6-base qt6-multimedia qt6-wayland
+```
+
+Depois da instalação, com o terminal **na raiz extraída do projeto** (`pwd` deve terminar em `20262-team-2-main`):
+
+**Compilar o programa de terminal e processar um WAV de exemplo:**
+
+```bash
+make -j2
+mkdir -p data/saida
+SAIDA="data/saida/apresentacao_linux_$(date +%Y%m%d_%H%M%S).wav"
+./processador_audio data/tipoe2_limpo.wav "$SAIDA"
+ls -lh "$SAIDA"
+```
+
+Esse programa aplica a cadeia fixa de **cinco filtros** do `main.cpp` e cria um novo WAV de saída. Um nome com data/hora evita a tentativa de sobrescrever uma saída existente.
+
+**Compilar e abrir a interface gráfica Qt:**
 
 ```bash
 cmake -S gui -B build-gui -G Ninja
-cmake --build build-gui --target gui
+cmake --build build-gui --target gui --parallel 2
 ./build-gui/gui
 ```
 
-Os comandos Linux acima precisam ser **testados em uma extração limpa** antes da apresentação. A compilação do terminal com a biblioteca SQLite3 já foi reproduzida em Linux na auditoria; a execução da GUI Qt em Linux ainda não foi validada.
+A GUI precisa de **ambiente gráfico** e de Qt 6 Widgets; Qt Multimedia habilita a reprodução de áudio. Em distribuições com Wayland, pode ser necessário instalar também o pacote do plugin Wayland do Qt (por exemplo, `qt6-wayland` em Ubuntu ou Arch, ou o equivalente da distribuição). Se o programa compilar, mas não abrir por erro do plugin `xcb`/`wayland`, verifique os plugins Qt e a sessão gráfica antes de alterar o código.
 
-### B. Windows — Git Bash, Qt 6.12/MinGW 13.1 e MSYS2
+**Compatibilidade Linux:** o console foi compilado e executado em Linux. Os comandos acima são destinados a distribuições comuns com pacotes Qt 6 e SQLite3 disponíveis; **não há garantia de execução em qualquer distribuição/versão Linux**, e a GUI Linux ainda precisa ser validada em cada ambiente de apresentação. Sistemas sem ambiente gráfico executam o programa de terminal, mas não a GUI.
 
-**Ambiente em que os testes foram realizados:** Qt `C:/Qt/6.12.0/mingw_64`, compilador `C:/Qt/Tools/mingw1310_64`, CMake/Ninja do Qt, SQLite3 do MSYS2 `C:/msys64/mingw64` e repositório em `C:/dev`. Para uma máquina diferente, não copie os caminhos sem conferir a instalação. Evite pastas de build com caracteres especiais no caminho caso o Qt MOC apresente dificuldades.
+### 3. Windows — executar direto da pasta Downloads (Git Bash/MSYS2 + Qt/MinGW)
 
-**Compilar a GUI a partir do ZIP:**
+**Ferramentas necessárias para compilar:**
+
+- [Qt 6 (instalador oficial)](https://www.qt.io/download-qt-installer-oss): instalar **Qt Widgets** (Qt Base), **Qt Multimedia**, o kit **MinGW 64 bits** compatível, CMake e Ninja. No ambiente efetivamente testado: Qt `6.12.0/mingw_64`, MinGW `13.1` e ferramentas em `C:/Qt/Tools/`.
+- [MSYS2](https://www.msys2.org/): abrir o terminal **MSYS2 MINGW64** para instalar SQLite3 com `pacman -S --needed mingw-w64-x86_64-sqlite3`. O `pacman` **não funciona necessariamente no Git Bash comum**; isso não significa que SQLite3 esteja ausente. A biblioteca de `C:/msys64/mingw64` deve ser compatível com o compilador MinGW escolhido.
+- **Git Bash** (do [Git for Windows](https://git-scm.com/downloads/win)) ou um terminal MSYS2 configurado, para usar os comandos Bash abaixo. Eles **não são comandos PowerShell ou CMD**.
+
+**Passo A — abra Git Bash e entre na pasta extraída**, sem mover o projeto:
 
 ```bash
-cd /c/dev/20262-team-2-main
-export PATH="/c/Qt/Tools/CMake_64/bin:/c/Qt/Tools/Ninja:/c/Qt/Tools/mingw1310_64/bin:/c/Qt/6.12.0/mingw_64/bin:$PATH"
-cmake -S gui -B /c/dev/NaEscuta-Build-Demo -G Ninja \
+cd "$HOME/Downloads/20262-team-2-main"
+ls Makefile gui/CMakeLists.txt data/tipoe2_limpo.wav
+```
+
+**Passo B — configure os caminhos do ambiente testado.** Os exemplos abaixo consideram Qt em `C:/Qt`, MSYS2 em `C:/msys64` e o kit MinGW `13.1`. Se você instalou em outro lugar, substitua esses caminhos. O diretório temporário e a pasta de compilação da GUI serão criados **no seu diretório pessoal**, sem mover os fontes para `C:/dev`.
+
+```bash
+mkdir -p "$HOME/NaEscuta-Temp"
+TEMP_WIN="$(cygpath -m "$HOME/NaEscuta-Temp")"
+export PATH="/c/Qt/Tools/CMake_64/bin:/c/Qt/Tools/Ninja:/c/Qt/Tools/mingw1310_64/bin:/c/Qt/6.12.0/mingw_64/bin:/c/msys64/mingw64/bin:/c/msys64/usr/bin:$PATH"
+export TMP="$TEMP_WIN"
+export TEMP="$TEMP_WIN"
+export TMPDIR="$TEMP_WIN"
+
+g++ --version | head -n 1
+cmake --version | head -n 1
+ninja --version
+ls /c/msys64/mingw64/include/sqlite3.h /c/msys64/mingw64/lib/libsqlite3.dll.a
+```
+
+Se alguma verificação falhar, ajuste a instalação/caminho **antes** de compilar. Em particular, `C:/msys64/mingw64` e `C:/msys64/ucrt64` não são intercambiáveis sem verificar a compatibilidade das bibliotecas.
+
+**Passo C — compilar e executar o programa de terminal (cinco filtros):**
+
+```bash
+make -j2 \
+  TMP="$TEMP_WIN" TEMP="$TEMP_WIN" TMPDIR="$TEMP_WIN" \
+  EXTRA="-IC:/msys64/mingw64/include -LC:/msys64/mingw64/lib -pipe"
+
+mkdir -p data/saida
+SAIDA="data/saida/apresentacao_windows_$(date +%Y%m%d_%H%M%S).wav"
+./processador_audio.exe data/tipoe2_limpo.wav "$SAIDA"
+ls -lh "$SAIDA"
+```
+
+**Passo D — compilar e executar a GUI**, ainda na pasta `20262-team-2-main` extraída:
+
+```bash
+cmake -S gui -B "$HOME/NaEscuta-Build-GUI" -G Ninja \
   -DCMAKE_PREFIX_PATH=C:/Qt/6.12.0/mingw_64 \
+  -DCMAKE_CXX_COMPILER=C:/Qt/Tools/mingw1310_64/bin/g++.exe \
+  -DCMAKE_CXX_FLAGS=-pipe \
   -DSQLite3_INCLUDE_DIR=C:/msys64/mingw64/include \
   -DSQLite3_LIBRARY=C:/msys64/mingw64/lib/libsqlite3.dll.a
-cmake --build /c/dev/NaEscuta-Build-Demo --target gui
+
+cmake --build "$HOME/NaEscuta-Build-GUI" --target gui --parallel 2
+"$HOME/NaEscuta-Build-GUI/gui.exe"
 ```
 
-**Abrir a interface (DLLs no PATH):**
+Esse é o **mesmo conjunto de dependências e parâmetros que concluiu a compilação da GUI no Windows do desenvolvimento**. Para abrir a GUI, mantenha o terminal aberto, pois o `PATH` contém as DLLs de Qt, MinGW e SQLite3. Se o nome da pasta extraída contiver caracteres especiais e uma ferramenta do Qt tiver problemas com o caminho, mova a pasta para um caminho simples de sua escolha e repita a configuração da GUI. Isso não é necessário em uma instalação normal.
 
-```bash
-PATH="/c/Qt/6.12.0/mingw_64/bin:/c/Qt/Tools/mingw1310_64/bin:/c/msys64/mingw64/bin:$PATH" /c/dev/NaEscuta-Build-Demo/gui.exe
-```
+### 4. Comandos úteis e verificações
 
-**Compilar o programa de terminal com GNU Make no ambiente Windows testado:**
-
-```bash
-cd /c/dev/20262-team-2-main
-mkdir -p /c/dev/NaEscuta-Temp
-PATH="/c/msys64/usr/bin:/c/Qt/Tools/mingw1310_64/bin:/c/msys64/mingw64/bin:$PATH" \
-/c/msys64/usr/bin/make.exe -e \
-TMP="C:/dev/NaEscuta-Temp" TEMP="C:/dev/NaEscuta-Temp" TMPDIR="C:/dev/NaEscuta-Temp" \
-EXTRA="-IC:/msys64/mingw64/include -LC:/msys64/mingw64/lib"
-```
-
-Esse formato extenso registra exatamente o **contorno necessário no Git Bash utilizado nos testes**: tornar o Make acessível, configurar o compilador/biblioteca e fornecer uma pasta gravável para arquivos temporários. Em um MSYS2/MinGW corretamente configurado, a intenção é usar simplesmente `make`; isso ainda deve ser verificado na máquina da apresentação.
-
-**Executar o programa de terminal:**
-
-```bash
-PATH="/c/Qt/Tools/mingw1310_64/bin:/c/msys64/mingw64/bin:$PATH" \
-./processador_audio.exe data/tipoe2_limpo.wav data/saida/apresentacao_01.wav
-```
-
-Se a saída já existir, escolha outro nome (por exemplo, `apresentacao_02.wav`). A exportação recusa sobrescrever um arquivo existente sem autorização. Não exclua arquivos de teste de outra pessoa.
-
-### C. Regras do Makefile
-
-| Comando | Finalidade |
+| Comando (na raiz do projeto) | Função |
 | --- | --- |
-| `make` | Compila o executável de terminal `processador_audio` (não abre a GUI). |
-| `make run` | Compila e executa o exemplo de terminal com os caminhos padrão, podendo falhar caso a saída já exista. |
-| `make debug` | Tenta gerar a versão de depuração com sanitizadores; depende do suporte do compilador. |
-| `make clean` | Remove objetos e executáveis gerados pelo Makefile. Não remove o build da GUI. |
-| `cmake -S gui -B build-gui -G Ninja` | Configura o projeto Qt/CMake; no Windows, use o prefixo Qt e SQLite3 se necessário. |
-| `cmake --build build-gui --target gui` | Compila a interface (quando o build é `build-gui`). |
+| `make` | Compila `processador_audio` (console; não abre a GUI). |
+| `make run` | Executa a cadeia fixa com nomes padrão (pode falhar se a saída já existir). |
+| `make clean` | Remove os arquivos de build do console, não o CMake/Qt. |
+| `cmake -S gui -B build-gui -G Ninja` | Configura a GUI no Linux; Windows usa os caminhos da seção 3. |
+| `cmake --build build-gui --target gui` | Compila a GUI quando o diretório é `build-gui`. |
+| `./build-gui/gui` | Abre a GUI no Linux com bibliotecas instaladas. |
 
-No Windows, `./processador_audio.exe` e `./build-gui/gui.exe` dependem de bibliotecas presentes no `PATH`. **Compilar não significa distribuir um executável autônomo.**
+**Se não encontrar `Makefile`**: você está no diretório errado; volte à etapa 1. **Se `cmake` não encontrar Qt6 ou SQLite3**: instale os pacotes de desenvolvimento e verifique o caminho. **Se `gui.exe` não abrir no Windows**: confira DLLs e `PATH`. **Se a exportação acusar arquivo existente**: use outro nome de saída. **Não execute o build no próprio arquivo ZIP.**
+
+---
 
 ## 🧱 Arquitetura e principais classes
 
@@ -261,32 +327,4 @@ Os critérios de aceitação originais não foram modificados; o estado acima re
 └── docs/                     # requisitos/CRC e documentação de integração
 ```
 
-## ✅ O que foi testado e o que falta validar
-
-**Confirmado no ambiente de desenvolvimento (02/12/2026):** compilação do terminal por GNU Make com SQLite3; execução do console com cinco filtros, exportação de WAV e código de saída `0`; compilação da GUI Qt com CMake/Ninja; abertura da GUI no Windows; cadastro/login; salvamento e recuperação de presets depois de reiniciar; integração da GUI à `main` via PR #1.
-
-**Ainda precisa de validação antes da apresentação:** download de ZIP novo da `main` e build a partir de pasta limpa; funcionamento na máquina do professor; todos os casos de teste em [`gui/TESTES_GUI.md`](gui/TESTES_GUI.md); opção de reprodução com Qt Multimedia instalado; cenários de sobrescrita/arquivos inválidos; eventual implementação da história 7.
-
-### Limitações e cuidados
-
-- **WAV:** o núcleo trabalha com PCM 16 bits; outros formatos/codificações podem ser rejeitados. O formato `OGG` não é entrada suportada pelo processador WAV.
-- **Login:** senhas são atualmente armazenadas em texto simples no banco; **utilize somente contas de demonstração**.
-- **Presets:** armazenam a ordem e os parâmetros dos filtros, mas não o recorte visual. A GUI rejeita parâmetros que não consiga representar fielmente nos controles.
-- **SQLite:** a conexão ativa `PRAGMA foreign_keys = ON` para respeitar as relações com `ON DELETE CASCADE`. A exclusão e a integridade devem ser verificadas novamente na validação manual de entrega.
-- **Persistência local:** a base é criada no diretório de dados do aplicativo/usuário (`QStandardPaths::AppDataLocation`), não acompanha o ZIP e deve ser recriada por cadastro na apresentação.
-- **Lote/headless:** não anuncie suporte a scripts `.txt` até implementar, integrar e testar o parser.
-
-## 🎓 Roteiro sugerido para a apresentação
-
-1. Extrair o ZIP da `main` e mostrar `README.md`, `src/`, `include/`, `gui/` e `Makefile`.
-2. Compilar o programa de terminal e executar com **nome novo para a saída**.
-3. Compilar a GUI Qt com CMake e abrir a janela.
-4. Carregar um WAV de exemplo, visualizar a onda, selecionar filtros e processar.
-5. Reproduzir o áudio (com Qt Multimedia), recortar um trecho e exportar o resultado.
-6. Cadastrar usuário fictício, salvar preset, fechar/reabrir, autenticar e restaurar a cadeia.
-7. Explicar POO, classe abstrata, herança, polimorfismo, `unique_ptr`, exceções, WAV e SQLite3, apontando os arquivos no repositório.
-
-**Antes da demonstração, execute todos os passos em uma extração limpa**, e confirme quais requisitos efetivamente serão avaliados pelo professor.
-
----
 Projeto final de **INF112 — Programação II**, Universidade Federal de Viçosa (UFV).

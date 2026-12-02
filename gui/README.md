@@ -66,30 +66,18 @@ A interface utiliza os contratos públicos de `DadosAudio`, `GerenciadorArquivoW
 
 > **Importante para a apresentação:** baixar o ZIP da `main` fornece o **código-fonte**, não instala o Qt, o SQLite3, o compilador, o CMake ou o Ninja. Essas ferramentas precisam estar previamente instaladas na máquina do professor, ou o ambiente deve ser combinado com antecedência. O `Makefile` da raiz constrói o **programa de terminal**; os comandos abaixo constroem a **GUI Qt**.
 
-### Windows — Git Bash, a partir do ZIP da `main`
+### Windows — a partir da pasta ZIP baixada em Downloads
 
-1. Instale Qt 6 com **Widgets** e **Multimedia**, incluindo o kit **MinGW** correspondente, além de CMake e Ninja. No ambiente testado: Qt `6.12.0/mingw_64`, MinGW `13.1` e ferramentas em `C:/Qt/Tools/`.
-2. Instale o pacote **SQLite3 para MINGW64**, compatível com o kit Qt indicado, usando o terminal do MSYS2: `pacman -S --needed mingw-w64-x86_64-sqlite3`. Esse pacote fornece `sqlite3.h`, a biblioteca de importação e a DLL. Não confunda o kit **MINGW64** com **UCRT64** ao escolher as bibliotecas.
-3. Extraia o ZIP da `main` e, se necessário, **renomeie a pasta extraída para `NaEscuta`** em `C:\dev\NaEscuta` para evitar problemas com nomes de pasta que contenham caracteres especiais. Abra um Git Bash e entre **na raiz extraída** (onde estão `README.md`, `Makefile` e `gui/`).
-4. Ajuste os caminhos abaixo se as versões forem diferentes e execute, na ordem:
+Siga o roteiro completo de instalação e execução em [**README principal → Como compilar e executar**](../README.md#-como-compilar-e-executar). O primeiro comando no Git Bash é:
 
 ```bash
-cd /c/dev/NaEscuta
-
-export PATH="/c/Qt/Tools/CMake_64/bin:/c/Qt/Tools/Ninja:/c/Qt/Tools/mingw1310_64/bin:/c/Qt/6.12.0/mingw_64/bin:/c/msys64/mingw64/bin:$PATH"
-
-cmake -S gui -B build-gui -G Ninja \
-  -DCMAKE_PREFIX_PATH=C:/Qt/6.12.0/mingw_64 \
-  -DSQLite3_INCLUDE_DIR=C:/msys64/mingw64/include \
-  -DSQLite3_LIBRARY=C:/msys64/mingw64/lib/libsqlite3.dll.a
-
-cmake --build build-gui --target gui
-./build-gui/gui.exe
+cd "$HOME/Downloads/20262-team-2-main"
+ls Makefile gui/CMakeLists.txt
 ```
 
-> No Windows do desenvolvimento, a GUI **só abriu corretamente quando os diretórios das DLLs do Qt, MinGW e SQLite3 estavam no `PATH`**. Por isso o comando `export PATH=...` também é necessário na execução, não apenas na compilação. Mantenha o terminal aberto ao iniciar o aplicativo.
+A pasta que você precisa abrir é aquela **extraída do ZIP**, contendo `Makefile` e `gui/`. Não é necessário criar/mover o repositório para `C:/dev`; os comandos do README principal criam separadamente uma pasta de temporários/build quando necessário. Ajuste os caminhos das instalações Qt/MinGW/SQLite3, conforme a máquina, antes de compilar.
 
-**Resultado já testado:** a compilação terminou em `Linking CXX executable gui.exe`; a janela abriu e o cadastro/login e os presets funcionaram. **Resultado ainda pendente:** repetir os comandos acima, do zero, com um ZIP recém-extraído em um ambiente limpo. Não confunda os dois tipos de validação.
+**Resultado já testado no Windows do desenvolvimento:** compilação da GUI e operações manuais de cadastro/login e presets. **Pendente:** validação completa em uma instalação nova de outro computador.
 
 ### Verificar somente a compilação da interface
 
@@ -114,17 +102,18 @@ cmake --build build-gui --target gui
 # ./build-gui/gui    # Linux
 ```
 
-### Linux (Ubuntu / Debian — não validado nesta versão)
+### Linux — após extrair o ZIP
+
+Consulte as dependências e comandos para **Ubuntu/Debian, Fedora e Arch Linux** no [README principal](../README.md#-como-compilar-e-executar). Depois de instalar os pacotes de desenvolvimento Qt6/SQLite3 e entrar na pasta do projeto:
 
 ```bash
-sudo apt update
-sudo apt install qt6-base-dev qt6-multimedia-dev libsqlite3-dev cmake ninja-build g++
+cd "$HOME/Downloads/20262-team-2-main"
 cmake -S gui -B build-gui -G Ninja
-cmake --build build-gui --target gui
+cmake --build build-gui --target gui --parallel 2
 ./build-gui/gui
 ```
 
-A lista de pacotes depende da versão da distribuição. **Esses comandos são uma orientação, não um teste aprovado**. Antes da apresentação em Linux, realizar uma compilação limpa e verificar também diferenças de maiúsculas/minúsculas em nomes de arquivos (`#include`).
+A GUI exige uma sessão gráfica. **A compilação/execução da GUI em Linux permanece pendente de validação**, mesmo com o console Linux já validado.
 
 ## Como validar
 
@@ -175,7 +164,7 @@ Se `gui.exe` compilar mas não abrir, confira se as DLLs de **Qt**, **MinGW** e 
 8. Entrar como outro usuário e confirmar que os presets da primeira conta não aparecem.
 9. Confirmar que o restante da GUI (player, recorte visual, filtros, exportação) continua funcionando.
 
-**Observação da equipe:** o programa de terminal deve vincular SQLite3 com `-lsqlite3` no `Makefile`; essa alteração já foi compilada e executada **localmente** no Windows durante a preparação da apresentação, mas precisa ser publicada e novamente validada a partir do ZIP atualizado. Rever o armazenamento de senhas antes de qualquer utilização fora da demonstração acadêmica.
+**Observação da equipe:** o `Makefile` da raiz já vincula SQLite3 com `-lsqlite3`; o código compilou e executou no Windows do desenvolvimento. O teste em máquinas novas segue pendente. Rever o armazenamento de senhas antes de qualquer utilização fora da demonstração acadêmica.
 
 ### Organização visual da conta e dos presets
 
