@@ -2,9 +2,12 @@
 #include <QMainWindow>
 #include <QString>
 #include <memory>
+#include <cstdint>
 
 class DadosAudio;
+class GerenciadorBancoDados;
 
+class QDialog;
 class QLineEdit;
 class QDragEnterEvent;
 class QDropEvent;
@@ -57,6 +60,14 @@ private:
     void atualizarProgressoReproducao();
     void atualizarControlesCorte();
     void sincronizarOndaCorte();
+    void iniciarBanco();
+    void atualizarPainelPresets();
+    void atualizarListaPresets();
+    void entrarOuCadastrar();
+    void sairDaConta();
+    void salvarPreset();
+    void carregarPreset();
+    void excluirPreset();
 
     // Arquivos
     QLineEdit *campoEntrada;
@@ -81,6 +92,21 @@ private:
     QPushButton *botaoEditar;
     QPushButton *botaoRemover;
     QPushButton *botaoLimpar;
+
+    // Login independente e presets em janela dedicada; banco continua no nucleo.
+    QDialog *dialogoBiblioteca = nullptr;
+    QPushButton *botaoAbrirBiblioteca = nullptr;
+    QLabel *rotuloContaCabecalho = nullptr;
+    QLabel *rotuloAjudaPresets = nullptr;
+    std::unique_ptr<GerenciadorBancoDados> banco;
+    int64_t usuarioId = 0;
+    QString nomeUsuario;
+    QLabel *rotuloConta;
+    QComboBox *comboPresets;
+    QPushButton *botaoSair;
+    QPushButton *botaoSalvarPreset;
+    QPushButton *botaoCarregarPreset;
+    QPushButton *botaoExcluirPreset;
 
     // Processamento
     QPushButton *botaoProcessar;

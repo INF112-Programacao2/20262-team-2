@@ -7,6 +7,8 @@ set(CMAKE_AUTOMOC ON)   # necessário para signals/slots
 set(CMAKE_AUTORCC ON)   # incorpora a identidade visual ao executavel
 
 find_package(Qt6 REQUIRED COMPONENTS Widgets)
+# O GerenciadorBancoDados adicionado ao nucleo usa SQLite3 diretamente.
+find_package(SQLite3 REQUIRED)
 
 # ----- Núcleo do projeto (src/ e include/ na raiz do repositório) -----
 # Compila todos os .cpp de ../src, menos main.cpp (a interface tem o seu próprio main).
@@ -16,6 +18,7 @@ file(GLOB_RECURSE FONTES_NUCLEO CONFIGURE_DEPENDS ${RAIZ_PROJETO}/src/*.cpp)
 list(FILTER FONTES_NUCLEO EXCLUDE REGEX "/main\\.cpp$")
 
 add_library(nucleo STATIC ${FONTES_NUCLEO})
+target_link_libraries(nucleo PUBLIC SQLite::SQLite3)
 target_include_directories(nucleo PUBLIC
     ${RAIZ_PROJETO}/include
     ${RAIZ_PROJETO}/include/filtros
@@ -29,6 +32,7 @@ add_executable(gui
     catalogo_filtros.hpp
     ponte_filtros.cpp
     ponte_filtros.hpp
+    preset_conversao_gui.hpp
     identidade_visual.qrc
 )
 target_link_libraries(gui PRIVATE Qt6::Widgets nucleo)
@@ -44,6 +48,7 @@ add_library(gui_verificacao OBJECT
     catalogo_filtros.hpp
     ponte_filtros.cpp
     ponte_filtros.hpp
+    preset_conversao_gui.hpp
 )
 target_include_directories(gui_verificacao PRIVATE
     ${RAIZ_PROJETO}/include

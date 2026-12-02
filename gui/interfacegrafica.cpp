@@ -12,6 +12,8 @@
 #include "dados_audio.hpp"
 #include "cortador_audio.hpp"
 #include "recorte_audio_gui.hpp"
+#include "preset_conversao_gui.hpp"
+#include "gerenciador_banco_dados.hpp"
 #include <exception>
 #include <memory>
 #include <stdexcept>
@@ -31,6 +33,8 @@
 #include <QFormLayout>
 #include <QFileDialog>
 #include <QFileInfo>
+#include <QInputDialog>
+#include <QStandardPaths>
 #include <QFont>
 #include <QFrame>
 #include <QIcon>
@@ -133,6 +137,28 @@ InterfaceGrafica::InterfaceGrafica(QWidget *parent) : QMainWindow(parent) {
     titulos->addWidget(curso);
     linhaMarca->addLayout(titulos, 1);
 
+    // Entrada e cadastro ficam no cabecalho; presets so aparecem apos login.
+    QVBoxLayout *acessoConta = new QVBoxLayout();
+    acessoConta->setSpacing(4);
+    rotuloContaCabecalho = new QLabel("Visitante", cabecalho);
+    rotuloContaCabecalho->setObjectName("statusBibliotecaCabecalho");
+    rotuloContaCabecalho->setAlignment(Qt::AlignRight | Qt::AlignVCenter);
+    rotuloContaCabecalho->setMaximumWidth(165);
+    botaoAbrirBiblioteca = new QPushButton("Entrar / Cadastrar", cabecalho);
+    botaoAbrirBiblioteca->setObjectName("botaoBiblioteca");
+    botaoAbrirBiblioteca->setToolTip("Entre ou crie uma conta para acessar seus presets");
+    botaoSair = new QPushButton("Sair", cabecalho);
+    botaoSair->setObjectName("botaoSairCabecalho");
+    botaoSair->setToolTip("Desconectar da conta atual");
+    botaoSair->hide();
+    QHBoxLayout *acoesConta = new QHBoxLayout();
+    acoesConta->setSpacing(6);
+    acoesConta->addWidget(botaoAbrirBiblioteca);
+    acoesConta->addWidget(botaoSair);
+    acessoConta->addWidget(rotuloContaCabecalho);
+    acessoConta->addLayout(acoesConta);
+    linhaMarca->addLayout(acessoConta);
+
     QLabel *logoUfv = new QLabel(cabecalho);
     logoUfv->setObjectName("logoUfv");
     logoUfv->setFixedSize(96, 66);
@@ -173,6 +199,17 @@ InterfaceGrafica::InterfaceGrafica(QWidget *parent) : QMainWindow(parent) {
         QLabel#tituloMarca { color: #FFFFFF; font-size: 26px; font-weight: bold; }
         QLabel#subtituloMarca { color: #B7B7B7; font-size: 12px; }
         QLabel#cursoMarca { color: #C7C7C7; font-size: 10px; }
+        QLabel#statusBibliotecaCabecalho { color: #B7B7B7; font-size: 11px; }
+        QPushButton#botaoBiblioteca {
+            color: #151515; background: #E5E5E5; border: 1px solid #E5E5E5;
+            border-radius: 7px; padding: 7px 12px; font-weight: bold;
+        }
+        QPushButton#botaoBiblioteca:hover { background: #FFFFFF; }
+        QPushButton#botaoSairCabecalho {
+            color: #E5E5E5; background: #282828; border: 1px solid #545454;
+            border-radius: 7px; padding: 7px 10px;
+        }
+        QPushButton#botaoSairCabecalho:hover { background: #3A3A3A; }
         QScrollArea#areaRolagem { border: none; background: #101010; }
         QLabel { color: #E8E8E8; }
         QLabel#textoAjuda { color: #A5A5A5; font-size: 11px; }
@@ -349,6 +386,119 @@ InterfaceGrafica::InterfaceGrafica(QWidget *parent) : QMainWindow(parent) {
     botoesCadeia->addWidget(botaoRemover, 1);
     botoesCadeia->addWidget(botaoLimpar, 1);
     layoutCadeia->addLayout(botoesCadeia);
+
+    // Janela exclusiva de presets; login/cadastro utiliza dialogo separado.
+    // O banco permanece a cargo do GerenciadorBancoDados do nucleo.
+    dialogoBiblioteca = new QDialog(this);
+    dialogoBiblioteca->setObjectName("janelaBiblioteca");
+    dialogoBiblioteca->setWindowTitle("Meus presets · Na Escuta?");
+    dialogoBiblioteca->setWindowFlag(Qt::WindowContextHelpButtonHint, false);
+    dialogoBiblioteca->setMinimumWidth(490);
+    dialogoBiblioteca->resize(560, 340);
+    dialogoBiblioteca->setStyleSheet(R"QSS(
+        QDialog#janelaBiblioteca { background: #131313; color: #F1F1F1; }
+        QDialog#janelaBiblioteca QLabel { color: #E7E7E7; }
+        QDialog#janelaBiblioteca QLabel#tituloBiblioteca {
+            color: #FFFFFF; font-size: 20px; font-weight: bold;
+        }
+        QDialog#janelaBiblioteca QLabel#subtituloBiblioteca,
+        QDialog#janelaBiblioteca QLabel#ajudaBiblioteca {
+            color: #B9B9B9; font-size: 11px;
+        }
+        QDialog#janelaBiblioteca QFrame#cartaoBiblioteca {
+            background: #202020; border: 1px solid #414141; border-radius: 9px;
+        }
+        QDialog#janelaBiblioteca QLabel#tituloCartao {
+            color: #F6F6F6; font-size: 13px; font-weight: bold;
+        }
+        QDialog#janelaBiblioteca QComboBox {
+            color: #F4F4F4; background: #151515;
+            border: 1px solid #575757; border-radius: 7px; padding: 8px;
+        }
+        QDialog#janelaBiblioteca QPushButton {
+            color: #F1F1F1; background: #303030;
+            border: 1px solid #555555; border-radius: 7px;
+            min-height: 24px; padding: 6px 10px;
+        }
+        QDialog#janelaBiblioteca QPushButton:hover { background: #444444; }
+        QDialog#janelaBiblioteca QPushButton:disabled {
+            color: #888888; background: #292929; border-color: #373737;
+        }
+        QDialog#janelaBiblioteca QPushButton#botaoPrimario {
+            color: #131313; background: #E5E5E5; border-color: #E5E5E5;
+            font-weight: bold;
+        }
+        QDialog#janelaBiblioteca QPushButton#botaoPrimario:hover { background: #FFFFFF; }
+    )QSS");
+
+    QVBoxLayout *layoutBiblioteca = new QVBoxLayout(dialogoBiblioteca);
+    layoutBiblioteca->setContentsMargins(22, 20, 22, 16);
+    layoutBiblioteca->setSpacing(12);
+    QLabel *tituloBiblioteca = new QLabel("Meus presets", dialogoBiblioteca);
+    tituloBiblioteca->setObjectName("tituloBiblioteca");
+    QLabel *subtituloBiblioteca = new QLabel(
+        "Salve, aplique e organize suas cadeias de filtros.", dialogoBiblioteca);
+    subtituloBiblioteca->setObjectName("subtituloBiblioteca");
+    subtituloBiblioteca->setWordWrap(true);
+    layoutBiblioteca->addWidget(tituloBiblioteca);
+    layoutBiblioteca->addWidget(subtituloBiblioteca);
+    rotuloConta = new QLabel("", dialogoBiblioteca);
+    rotuloConta->setObjectName("ajudaBiblioteca");
+    rotuloConta->setWordWrap(true);
+    layoutBiblioteca->addWidget(rotuloConta);
+
+    QFrame *cartaoPresets = new QFrame(dialogoBiblioteca);
+    cartaoPresets->setObjectName("cartaoBiblioteca");
+    QVBoxLayout *layoutPresets = new QVBoxLayout(cartaoPresets);
+    layoutPresets->setContentsMargins(14, 12, 14, 12);
+    layoutPresets->setSpacing(9);
+    QLabel *tituloPresets = new QLabel("CADEIAS SALVAS", cartaoPresets);
+    tituloPresets->setObjectName("tituloCartao");
+    rotuloAjudaPresets = new QLabel("Entre em sua conta para utilizar presets.", cartaoPresets);
+    rotuloAjudaPresets->setObjectName("ajudaBiblioteca");
+    rotuloAjudaPresets->setWordWrap(true);
+    comboPresets = new QComboBox(cartaoPresets);
+    comboPresets->setToolTip("Selecione uma cadeia de filtros salva em sua conta");
+    comboPresets->setSizeAdjustPolicy(QComboBox::AdjustToMinimumContentsLengthWithIcon);
+    comboPresets->setMinimumContentsLength(24);
+    QHBoxLayout *acoesPreset = new QHBoxLayout();
+    acoesPreset->setSpacing(8);
+    botaoSalvarPreset = new QPushButton("Salvar cadeia atual", cartaoPresets);
+    botaoCarregarPreset = new QPushButton("Aplicar preset", cartaoPresets);
+    botaoCarregarPreset->setObjectName("botaoPrimario");
+    botaoExcluirPreset = new QPushButton("Excluir", cartaoPresets);
+    botaoExcluirPreset->setObjectName("botaoPerigo");
+    acoesPreset->addWidget(botaoSalvarPreset, 2);
+    acoesPreset->addWidget(botaoCarregarPreset, 2);
+    acoesPreset->addWidget(botaoExcluirPreset, 1);
+    layoutPresets->addWidget(tituloPresets);
+    layoutPresets->addWidget(rotuloAjudaPresets);
+    layoutPresets->addWidget(comboPresets);
+    layoutPresets->addLayout(acoesPreset);
+    layoutBiblioteca->addWidget(cartaoPresets);
+
+    QLabel *notaBiblioteca = new QLabel(
+        "Os presets armazenam os filtros e seus parâmetros, mas não o recorte.", dialogoBiblioteca);
+    notaBiblioteca->setObjectName("ajudaBiblioteca");
+    notaBiblioteca->setWordWrap(true);
+    layoutBiblioteca->addWidget(notaBiblioteca);
+    QDialogButtonBox *fecharBiblioteca = new QDialogButtonBox(QDialogButtonBox::Close, dialogoBiblioteca);
+    layoutBiblioteca->addWidget(fecharBiblioteca);
+    connect(fecharBiblioteca, &QDialogButtonBox::rejected,
+            dialogoBiblioteca, &QDialog::reject);
+    connect(botaoAbrirBiblioteca, &QPushButton::clicked, this, [this]() {
+        if (!banco || ocupado) return;
+        if (usuarioId <= 0)
+            entrarOuCadastrar(); // apos entrar, a janela de presets abre automaticamente
+        else
+            dialogoBiblioteca->exec();
+    });
+    connect(botaoSair, &QPushButton::clicked, this, &InterfaceGrafica::sairDaConta);
+    connect(botaoSalvarPreset, &QPushButton::clicked, this, &InterfaceGrafica::salvarPreset);
+    connect(botaoCarregarPreset, &QPushButton::clicked, this, &InterfaceGrafica::carregarPreset);
+    connect(botaoExcluirPreset, &QPushButton::clicked, this, &InterfaceGrafica::excluirPreset);
+    connect(comboPresets, &QComboBox::currentIndexChanged, this,
+            [this](int) { atualizarPainelPresets(); });
 
     layout->addWidget(grupoCadeia);
 
@@ -611,10 +761,11 @@ InterfaceGrafica::InterfaceGrafica(QWidget *parent) : QMainWindow(parent) {
         statusBar()->showMessage("Entrada alterada. Carregue o novo arquivo WAV.");
     });
 
+    iniciarBanco();
     aoMudarFiltro(0);   // inicializa os sliders com o primeiro filtro
     atualizarBotoesCadeia();
     atualizarEstado();
-    statusBar()->showMessage("Pronto.");
+    if (banco) statusBar()->showMessage("Pronto. Entre em uma conta para usar presets.");
 }
 
 // ---------- Arquivos ----------
@@ -987,6 +1138,7 @@ bool InterfaceGrafica::invalidarAudioAposAlterarCadeia() {
 }
 
 void InterfaceGrafica::atualizarBotoesCadeia() {
+    atualizarPainelPresets();
     int linha = listaCadeia->currentRow();
     int total = listaCadeia->count();
     botaoSubir->setEnabled(linha > 0);
@@ -1004,6 +1156,279 @@ void InterfaceGrafica::atualizarBotoesCadeia() {
         }
     }
     botaoEditar->setEnabled(podeEditar);
+}
+
+// ---------- Banco SQLite / perfis e presets ----------
+void InterfaceGrafica::iniciarBanco() {
+    // O banco fica na pasta de dados do usuario (nao no diretorio de build).
+    const QString pasta = QStandardPaths::writableLocation(QStandardPaths::AppDataLocation);
+    if (pasta.isEmpty() || !QDir().mkpath(pasta)) {
+        rotuloConta->setText("Banco indisponível: pasta de dados inacessível.");
+        atualizarPainelPresets();
+        return;
+    }
+    try {
+        banco = std::make_unique<GerenciadorBancoDados>(
+            QDir(pasta).filePath("na_escuta.sqlite3").toUtf8().toStdString());
+        atualizarListaPresets();
+    } catch (const std::exception &erro) {
+        rotuloConta->setText("Banco indisponível: " + QString::fromUtf8(erro.what()));
+        atualizarPainelPresets();
+        statusBar()->showMessage("Banco de dados indisponível; as demais funções continuam disponíveis.");
+    }
+}
+
+void InterfaceGrafica::atualizarPainelPresets() {
+    const bool conectado = banco && usuarioId > 0;
+    botaoAbrirBiblioteca->setEnabled(!ocupado && banco);
+    botaoAbrirBiblioteca->setText(conectado ? "Meus presets" : "Entrar / Cadastrar");
+    botaoAbrirBiblioteca->setToolTip(conectado
+        ? "Abrir seus presets salvos" : "Entre ou crie uma conta para acessar seus presets");
+    botaoSair->setVisible(conectado);
+    botaoSair->setEnabled(!ocupado && conectado);
+    comboPresets->setEnabled(!ocupado && conectado && comboPresets->count() > 0);
+    botaoSalvarPreset->setEnabled(!ocupado && conectado && listaCadeia->count() > 0);
+    const bool escolhido = conectado && comboPresets->currentIndex() >= 0;
+    botaoCarregarPreset->setEnabled(!ocupado && escolhido);
+    botaoExcluirPreset->setEnabled(!ocupado && escolhido);
+    const QString contaCabecalho = !banco ? "Banco indisponível" :
+                                  conectado ? nomeUsuario : "Visitante";
+    rotuloContaCabecalho->setText(
+        rotuloContaCabecalho->fontMetrics().elidedText(contaCabecalho, Qt::ElideRight, 165));
+    rotuloContaCabecalho->setToolTip(contaCabecalho);
+    if (banco)
+        rotuloConta->setText(conectado ? "Conectado como: " + nomeUsuario : "Nenhuma conta conectada");
+    if (!banco)
+        rotuloAjudaPresets->setText("O banco de dados não está disponível neste momento.");
+    else if (!conectado)
+        rotuloAjudaPresets->setText("Entre em sua conta para salvar e reutilizar cadeias de filtros.");
+    else if (comboPresets->count() == 0)
+        rotuloAjudaPresets->setText("Ainda não há presets salvos. Monte uma cadeia de filtros e salve-a aqui.");
+    else
+        rotuloAjudaPresets->setText("Selecione um preset salvo para aplicar seus filtros à cadeia atual.");
+}
+
+void InterfaceGrafica::atualizarListaPresets() {
+    comboPresets->clear();
+    if (!banco || usuarioId <= 0) {
+        atualizarPainelPresets();
+        return;
+    }
+    uint32_t quantidade = 0;
+    auto nomes = banco->listar_presets(usuarioId, quantidade);
+    for (uint32_t i = 0; i < quantidade; ++i)
+        comboPresets->addItem(QString::fromUtf8(nomes[i].c_str()));
+    atualizarPainelPresets();
+}
+
+void InterfaceGrafica::entrarOuCadastrar() {
+    if (!banco || ocupado) return;
+    QDialog dialog(this);
+    dialog.setWindowTitle("Entrar ou criar conta · Na Escuta?");
+    dialog.setMinimumWidth(420);
+    dialog.setStyleSheet(R"QSS(
+        QDialog { color: #F3F3F3; background-color: #161616; }
+        QLabel { color: #ECECEC; }
+        QLabel#tituloAcesso { font-size: 17px; font-weight: bold; color: #FFFFFF; }
+        QLabel#descricaoAcesso { color: #B7B7B7; font-size: 11px; }
+        QLineEdit {
+            background: #101010; color: #F3F3F3;
+            border: 1px solid #555555; border-radius: 7px;
+            padding: 8px;
+        }
+        QLineEdit:focus { border-color: #D0D0D0; }
+        QPushButton {
+            color: #F0F0F0; background: #303030;
+            border: 1px solid #555555; border-radius: 7px;
+            min-height: 25px; padding: 6px 10px;
+        }
+        QPushButton:hover { background: #444444; }
+        QPushButton#botaoPrimario { color: #131313; background: #E5E5E5; font-weight: bold; }
+    )QSS");
+    QFormLayout formulario(&dialog);
+    formulario.setContentsMargins(18, 18, 18, 18);
+    formulario.setSpacing(11);
+    QLabel tituloAcesso("Entrar ou criar conta", &dialog);
+    tituloAcesso.setObjectName("tituloAcesso");
+    QLabel descricaoAcesso("Entre com uma conta de teste ou crie uma nova.", &dialog);
+    descricaoAcesso.setObjectName("descricaoAcesso");
+    descricaoAcesso.setWordWrap(true);
+    formulario.addRow(&tituloAcesso);
+    formulario.addRow(&descricaoAcesso);
+    QLineEdit usuario(&dialog);
+    QLineEdit senha(&dialog);
+    usuario.setPlaceholderText("Nome de usuário");
+    senha.setPlaceholderText("Senha");
+    senha.setEchoMode(QLineEdit::Password);
+    usuario.setMaxLength(50);
+    senha.setMaxLength(50);
+    formulario.addRow("Usuário:", &usuario);
+    formulario.addRow("Senha:", &senha);
+    QLabel aviso("Uso acadêmico: não utilize senhas pessoais neste aplicativo.", &dialog);
+    aviso.setWordWrap(true);
+    formulario.addRow(&aviso);
+    QDialogButtonBox botoes(&dialog);
+    QPushButton *entrar = botoes.addButton("Entrar", QDialogButtonBox::ActionRole);
+    entrar->setObjectName("botaoPrimario");
+    QPushButton *cadastrar = botoes.addButton("Criar conta", QDialogButtonBox::ActionRole);
+    botoes.addButton(QDialogButtonBox::Cancel);
+    formulario.addRow(&botoes);
+    connect(&botoes, &QDialogButtonBox::rejected, &dialog, &QDialog::reject);
+    auto executar = [&](bool criar) {
+        const QString nome = usuario.text().trimmed();
+        if (nome.isEmpty() || senha.text().isEmpty() ||
+            nome.toUtf8().size() > 50 || senha.text().toUtf8().size() > 50) {
+            QMessageBox::warning(&dialog, "Dados inválidos", "Usuário e senha devem ter de 1 a 50 bytes.");
+            return;
+        }
+        try {
+            const std::string n = nome.toUtf8().toStdString();
+            const std::string p = senha.text().toUtf8().toStdString();
+            const int64_t id = criar ? banco->cadastrar_usuario(n, p) : banco->autenticar(n, p);
+            usuarioId = id;
+            nomeUsuario = nome;
+            dialog.accept();
+        } catch (const std::exception &erro) {
+            QMessageBox::warning(&dialog, criar ? "Falha no cadastro" : "Falha no login",
+                                 QString::fromUtf8(erro.what()));
+        }
+    };
+    connect(entrar, &QPushButton::clicked, &dialog, [&]() { executar(false); });
+    connect(cadastrar, &QPushButton::clicked, &dialog, [&]() { executar(true); });
+    const bool autenticado = dialog.exec() == QDialog::Accepted;
+    if (autenticado) {
+        try {
+            atualizarListaPresets();
+            statusBar()->showMessage("Conta conectada: " + nomeUsuario);
+        } catch (const std::exception &erro) {
+            QMessageBox::warning(this, "Presets", QString::fromUtf8(erro.what()));
+        }
+    }
+    atualizarPainelPresets();
+    if (autenticado)
+        dialogoBiblioteca->exec(); // exibe presets somente depois do login/cadastro
+}
+
+void InterfaceGrafica::sairDaConta() {
+    usuarioId = 0;
+    nomeUsuario.clear();
+    comboPresets->clear();
+    atualizarPainelPresets();
+    statusBar()->showMessage("Conta desconectada.");
+}
+
+void InterfaceGrafica::salvarPreset() {
+    if (!banco || usuarioId <= 0 || listaCadeia->count() == 0 || ocupado) return;
+    bool confirmado = false;
+    QString nome = QInputDialog::getText(dialogoBiblioteca, "Salvar preset", "Nome do preset:",
+        QLineEdit::Normal, comboPresets->currentText(), &confirmado).trimmed();
+    if (!confirmado) return;
+    if (nome.isEmpty() || nome.toUtf8().size() > 50) {
+        QMessageBox::warning(dialogoBiblioteca, "Nome inválido", "O nome do preset deve ter de 1 a 50 bytes.");
+        return;
+    }
+    QList<QVariantList> itens;
+    for (int i = 0; i < listaCadeia->count(); ++i)
+        itens << listaCadeia->item(i)->data(Qt::UserRole).toList();
+    try {
+        auto montada = montarCadeia(itens);
+        if (!montada.erro.isEmpty() || !montada.ignorados.isEmpty() || !montada.cadeia ||
+            montada.cadeia->get_quantidade() != static_cast<uint32_t>(itens.size())) {
+            QMessageBox::warning(dialogoBiblioteca, "Cadeia inválida", "Não foi possível preparar todos os filtros para salvar.");
+            return;
+        }
+        const std::string titulo = nome.toUtf8().toStdString();
+        if (banco->existe_preset(usuarioId, titulo) && QMessageBox::question(
+            this, "Substituir preset?", "Já existe um preset com esse nome. Substituir?",
+            QMessageBox::Yes | QMessageBox::No, QMessageBox::No) != QMessageBox::Yes) return;
+        banco->salvar_preset(usuarioId, titulo, *montada.cadeia);
+        atualizarListaPresets();
+        comboPresets->setCurrentText(nome);
+        statusBar()->showMessage("Preset salvo no banco: " + nome);
+    } catch (const std::exception &erro) {
+        QMessageBox::critical(dialogoBiblioteca, "Erro ao salvar preset", QString::fromUtf8(erro.what()));
+    }
+}
+
+void InterfaceGrafica::carregarPreset() {
+    if (!banco || usuarioId <= 0 || comboPresets->currentIndex() < 0 || ocupado) return;
+    const QString nome = comboPresets->currentText();
+    try {
+        auto cadeia = banco->carregar_preset(usuarioId, nome.toUtf8().toStdString());
+        if (!cadeia || cadeia->get_quantidade() > LIMITE_FILTROS_CADEIA)
+            throw std::invalid_argument("Preset ultrapassa o limite da cadeia.");
+        QList<QVariantList> itens;
+        QStringList descricoes;
+        // Prepara tudo ANTES de modificar a lista: falhas nao destroem a cadeia atual.
+        for (uint32_t i = 0; i < cadeia->get_quantidade(); ++i) {
+            const FiltroAudio *filtro = cadeia->get_filtro(i);
+            if (!filtro) throw std::invalid_argument("Preset tem filtro inválido.");
+            const auto v = PresetConversaoGui::converter(*filtro);
+            const QString tipo = QString::fromStdString(v.tipo);
+            int indice = -1;
+            for (int j = 0; j < catalogoFiltros().size(); ++j) {
+                const TipoFiltro t = catalogoFiltros()[j].tipo;
+                const bool corresponde =
+                    (tipo == "Volume" && t == TipoFiltro::Volume) ||
+                    (tipo == "Distorcao" && t == TipoFiltro::Distorcao) ||
+                    (tipo == "Eco" && t == TipoFiltro::Eco) ||
+                    (tipo == "GanhoCanal" && t == TipoFiltro::GanhoPorCanal) ||
+                    (tipo == "RealceFrequencia" && t == TipoFiltro::ReforcoFrequencia) ||
+                    (tipo == "LimpaRuido" && t == TipoFiltro::LimpezaFala) ||
+                    (tipo == "Normalizador" && t == TipoFiltro::NormalizacaoVolume) ||
+                    (tipo == "EstereoMono" && t == TipoFiltro::EstereoParaMono);
+                if (corresponde) { indice = j; break; }
+            }
+            if (indice < 0) throw std::invalid_argument("Filtro nao encontrado no catalogo: " + v.tipo);
+            const auto &def = catalogoFiltros()[indice];
+            if (v.parametros.size() != static_cast<size_t>(def.parametros.size()))
+                throw std::invalid_argument("Quantidade de parametros incompativel com a GUI.");
+            QVariantList item;
+            item << indice;
+            for (int p = 0; p < def.parametros.size(); ++p) {
+                const int valor = v.parametros[static_cast<size_t>(p)];
+                if (valor < def.parametros[p].min || valor > def.parametros[p].max)
+                    throw std::invalid_argument("Parametro do preset fora da faixa da interface.");
+                item << valor;
+            }
+            itens << item;
+            descricoes << descricaoDoFiltro(def, item);
+        }
+        if (listaCadeia->count() > 0 && QMessageBox::question(dialogoBiblioteca, "Carregar preset",
+            "Substituir a cadeia atual pelo preset selecionado?",
+            QMessageBox::Yes | QMessageBox::No, QMessageBox::No) != QMessageBox::Yes) return;
+        listaCadeia->clear();
+        for (int i = 0; i < itens.size(); ++i) {
+            auto *item = new QListWidgetItem(descricoes[i], listaCadeia);
+            item->setData(Qt::UserRole, itens[i]);
+        }
+        if (listaCadeia->count() > 0) listaCadeia->setCurrentRow(0);
+        invalidarAudioAposAlterarCadeia();
+        atualizarBotoesCadeia();
+        atualizarEstado();
+        statusBar()->showMessage("Preset carregado: " + nome);
+        dialogoBiblioteca->accept(); // mostra imediatamente a cadeia restaurada
+    } catch (const std::exception &erro) {
+        QMessageBox::warning(dialogoBiblioteca, "Erro ao carregar preset",
+            QString::fromUtf8(erro.what()) +
+            "\nA cadeia atual foi preservada. Se o preset usar parâmetros decimais, "
+            "a interface não pode representá-los sem perda.");
+    }
+}
+
+void InterfaceGrafica::excluirPreset() {
+    if (!banco || usuarioId <= 0 || comboPresets->currentIndex() < 0 || ocupado) return;
+    const QString nome = comboPresets->currentText();
+    if (QMessageBox::question(dialogoBiblioteca, "Excluir preset",
+        "Excluir definitivamente o preset '" + nome + "'?",
+        QMessageBox::Yes | QMessageBox::No, QMessageBox::No) != QMessageBox::Yes) return;
+    try {
+        banco->excluir_preset(usuarioId, nome.toUtf8().toStdString());
+        atualizarListaPresets();
+        statusBar()->showMessage("Preset excluído: " + nome);
+    } catch (const std::exception &erro) {
+        QMessageBox::critical(dialogoBiblioteca, "Erro ao excluir preset", QString::fromUtf8(erro.what()));
+    }
 }
 
 // ---------- Processamento ----------
@@ -1037,6 +1462,7 @@ void InterfaceGrafica::atualizarEstado() {
     botaoProcessar->setEnabled(!ocupado && arquivoCarregado && audioCarregado &&
                                (temCadeia || temCorte));
     atualizarControlesCorte();
+    atualizarPainelPresets();
     botaoExportar->setEnabled(!ocupado && audioResultado && audioProcessado);
 #if GUI_COM_AUDIO
     botaoOuvirOriginal->setEnabled(reprodutor && reprodutor->temOriginal());

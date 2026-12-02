@@ -2,7 +2,7 @@
 
 Interface do projeto de **INF112 - Programação II**, implementada em **C++17** e **Qt 6 Widgets**.
 
-> **Situação de integração em 01/12/2026:** a branch `interface-qt` foi publicada até `6825c14` e a GUI anterior foi testada pelo integrante responsável. Este documento inclui também a integração proposta dos filtros mais recentes da `main` (`35151b7`), ainda sujeita à compilação e aos testes finais no Windows. A compilação do núcleo isolado não substitui o teste da GUI.**
+> **Integração de perfis e presets (02/12/2026):** os controles da GUI utilizam `GerenciadorBancoDados` e `FabricaFiltros` da `main` (`ce05e7e`). O código requer SQLite3 na compilação. A execução da janela Qt no Windows ainda deve ser validada pelo responsável antes do commit.
 
 ## Recursos implementados na GUI
 
@@ -128,3 +128,47 @@ rolagem vertical; a barra de status permanece visível.
 A arte original está em `assets/logo_na_escuta.png` e é incorporada ao executável
 por `identidade_visual.qrc` (Qt Resource System), sem depender de caminhos
 externos ao distribuir o programa.
+
+## Contas, perfis e presets SQLite (integração GUI)
+
+- **Entrar / Cadastrar** no cabeçalho abre um formulário exclusivo de acesso. Após login ou cadastro bem-sucedido, aparece automaticamente a janela **Meus presets**. Para esta versão acadêmica, não utilize uma senha pessoal: a implementação atual do núcleo armazena as senhas em texto simples.
+- Após autenticar, é possível **salvar a cadeia atual** com nome, **carregar** os filtros com parâmetros e ordem salvos e **excluir** presets. Antes de sobrescrever ou trocar a cadeia, a interface solicita confirmação.
+- O banco SQLite (`na_escuta.sqlite3`) fica na pasta de dados própria da aplicação/usuário, obtida com `QStandardPaths::AppDataLocation`. Ele persiste entre execuções; não é guardado na pasta de build e não deve ser adicionado ao Git.
+- O cadastro e a persistência são executados pelo **núcleo** (`GerenciadorBancoDados`), não por instruções SQL na GUI.
+- A GUI representa os filtros com até **dois sliders inteiros**. Presets externos que usem parâmetros decimais, redução personalizada de Distorção, largura de Realce diferente da padrão ou valores fora do catálogo são **recusados com aviso**, para evitar alterar o processamento silenciosamente. A cadeia que já estava na tela permanece intacta.
+- O recorte visual não integra a `CadeiaFiltros`: ele **não é armazenado** nos presets. Somente os filtros e seus parâmetros são salvos, conforme a API disponibilizada pelo banco.
+
+### Dependência adicional para compilar no Windows
+
+É necessário disponibilizar **SQLite3 de desenvolvimento** (arquivo `sqlite3.h` e biblioteca para o mesmo compilador MinGW do Qt) além de Qt6, CMake e Ninja. O CMake usa `find_package(SQLite3 REQUIRED)` e vincula `SQLite::SQLite3` ao núcleo. Dependendo da distribuição, a DLL de SQLite também precisará estar acessível ao executar `gui.exe`.
+
+Se o CMake não localizar a dependência automaticamente, informe os caminhos concretos:
+
+```bash
+cmake -S gui -B /c/dev/NaEscuta-Build-Banco -G Ninja \
+  -DCMAKE_PREFIX_PATH=C:/Qt/6.12.0/mingw_64 \
+  -DSQLite3_INCLUDE_DIR=C:/caminho/compativel/include \
+  -DSQLite3_LIBRARY=C:/caminho/compativel/lib/libsqlite3.a \
+  -DCMAKE_SUPPRESS_REGENERATION=ON
+cmake --build /c/dev/NaEscuta-Build-Banco --target gui
+```
+
+**Atenção:** esses dois caminhos de SQLite são ilustrativos. Use os caminhos reais de uma instalação compatível; não cole o exemplo sem ajustá-los. Uma biblioteca de Visual Studio não é intercambiável com a biblioteca esperada por MinGW.
+
+### Testes mínimos de aceitação (GUI)
+
+1. Criar um usuário de testes, sair e autenticar novamente.
+2. Montar uma cadeia com diferentes filtros, salvar um preset, fechar o aplicativo e reabri-lo.
+3. Autenticar, carregar o preset e confirmar **ordem, nomes e parâmetros** na lista.
+4. Processar com a cadeia restaurada; exportar o WAV resultante.
+5. Editar a cadeia, tentar carregar outro preset, cancelar a confirmação e confirmar que a cadeia ficou igual.
+6. Salvar um preset com nome já existente, cancelar a sobrescrita e verificar que o original permaneceu.
+7. Excluir o preset e confirmar que desapareceu da lista, inclusive após reabrir a aplicação.
+8. Entrar como outro usuário e confirmar que os presets da primeira conta não aparecem.
+9. Confirmar que o restante da GUI (player, recorte visual, filtros, exportação) continua funcionando.
+
+**Pendência da equipe (fora da GUI):** atualizar o build do console (`Makefile`) para compilar/vincular SQLite3; revisar o armazenamento de senhas caso o projeto seja utilizado além da demonstração acadêmica.
+
+### Organização visual da biblioteca (patch 30)
+
+O cabeçalho agora exibe **Entrar / Cadastrar** quando desconectado e **Meus presets** após a autenticação, além de **Sair** para desconectar. O formulário de login/cadastro é independente da janela de presets. A janela **Meus presets** abre automaticamente ao autenticar e permite salvar, aplicar e excluir cadeias. A seção **04 · Cadeia de filtros** permanece dedicada à edição dos filtros. Após aplicar um preset, a janela fecha para mostrar a cadeia restaurada. O banco e o processamento não foram alterados. (Patch 31.)
