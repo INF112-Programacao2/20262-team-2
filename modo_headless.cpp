@@ -18,6 +18,9 @@
 #include <stdexcept>
 #include <utility>
 
+// Lê o restante da linha após o comando, ignorando espaços iniciais e removendo
+// espaços ou quebras de linha (\r, \n) no final. Preserva espaços internos (útil
+// para caminhos de banco ou nomes de presets compostos).
 static std::string ler_resto_linha(std::istringstream &iss) {
     std::string texto;
     std::getline(iss >> std::ws, texto);
@@ -43,6 +46,7 @@ bool ModoHeadless::executar() {
         return false;
     }
 
+    // Processa o script linha a linha, mantendo o número da linha para mensagens de erro
     std::string linha;
     int num_linha = 0;
     while (std::getline(arquivo, linha)) {
@@ -59,10 +63,14 @@ bool ModoHeadless::interpretar_linha(const std::string &linha, int num_linha) {
     std::istringstream iss(linha);
     std::string comando;
 
+    // Ignora linhas em branco e comentários iniciados com '#'
     if (!(iss >> comando) || comando[0] == '#') {
         return true;
     }
 
+    // ---------------- Comandos de banco de dados e sessão ----------------
+
+    // Abre (ou cria) o arquivo SQLite indicado; aceita ":memory:" para banco em RAM
     if (comando == "banco") {
         std::string caminho_banco = ler_resto_linha(iss);
         if (caminho_banco.empty()) {
@@ -74,6 +82,7 @@ bool ModoHeadless::interpretar_linha(const std::string &linha, int num_linha) {
 
         try {
             banco = std::make_unique<GerenciadorBancoDados>(caminho_banco);
+            // Ao trocar de banco, encerra qualquer sessão anterior
             usuario_autenticado = false;
             id_usuario_atual = 0;
             std::cout << "Banco de dados conectado: " << caminho_banco << std::endl;
@@ -88,6 +97,7 @@ bool ModoHeadless::interpretar_linha(const std::string &linha, int num_linha) {
         }
     }
 
+    // Registra um novo usuário no banco conectado (1 a 50 caracteres para nome e senha)
     if (comando == "cadastrar_usuario") {
         std::string nome_usuario, senha;
         if (!(iss >> nome_usuario >> senha)) {
@@ -116,6 +126,7 @@ bool ModoHeadless::interpretar_linha(const std::string &linha, int num_linha) {
         }
     }
 
+    // Autentica o usuário e guarda seu ID para os comandos de preset
     if (comando == "login") {
         std::string nome_usuario, senha;
         if (!(iss >> nome_usuario >> senha)) {
@@ -146,6 +157,9 @@ bool ModoHeadless::interpretar_linha(const std::string &linha, int num_linha) {
         }
     }
 
+    // ---------------- Comandos de gerenciamento de presets ----------------
+
+    // Persiste a cadeia de filtros atual como um preset do usuário autenticado
     if (comando == "salvar_preset") {
         std::string nome_preset = ler_resto_linha(iss);
         if (nome_preset.empty()) {
@@ -174,6 +188,7 @@ bool ModoHeadless::interpretar_linha(const std::string &linha, int num_linha) {
         }
     }
 
+    // Substitui a cadeia de filtros ativa pelos filtros salvos no preset escolhido
     if (comando == "carregar_preset") {
         std::string nome_preset = ler_resto_linha(iss);
         if (nome_preset.empty()) {
@@ -194,6 +209,8 @@ bool ModoHeadless::interpretar_linha(const std::string &linha, int num_linha) {
             std::unique_ptr<CadeiaFiltros> preset = banco->carregar_preset(id_usuario_atual, nome_preset);
             uint32_t qtd = preset->get_quantidade();
 
+            // Reconstrói todos os filtros em buffers temporários antes de limpar a cadeia atual.
+            // Assim, se algum filtro falhar na fábrica, a cadeia anterior permanece intacta.
             std::vector<std::unique_ptr<FiltroAudio>> novos_filtros;
             std::vector<std::string> novos_nomes;
             novos_filtros.reserve(qtd);
@@ -206,6 +223,7 @@ bool ModoHeadless::interpretar_linha(const std::string &linha, int num_linha) {
                 novos_nomes.push_back(tipo);
             }
 
+            // Substitui a cadeia ativa pelos filtros reconstruídos do preset
             cadeia.limpar();
             nomes_filtros.clear();
 
@@ -224,6 +242,7 @@ bool ModoHeadless::interpretar_linha(const std::string &linha, int num_linha) {
         }
     }
 
+    // Lista no terminal os presets salvos do usuário autenticado (em ordem alfabética)
     if (comando == "listar_presets") {
         if (banco == nullptr || !usuario_autenticado) {
             std::cerr << "Erro na linha " << num_linha
@@ -252,6 +271,7 @@ bool ModoHeadless::interpretar_linha(const std::string &linha, int num_linha) {
         }
     }
 
+    // Remove um preset do usuário autenticado (emite aviso se o preset não existir)
     if (comando == "excluir_preset") {
         std::string nome_preset = ler_resto_linha(iss);
         if (nome_preset.empty()) {
@@ -283,6 +303,9 @@ bool ModoHeadless::interpretar_linha(const std::string &linha, int num_linha) {
         }
     }
 
+    // ---------------- Comandos de áudio e processamento em lote ----------------
+
+    // Carrega um arquivo WAV para a RAM e zera a cadeia de filtros anterior
     if (comando == "carregar") {
         std::string caminho;
         if (!(iss >> caminho)) {
@@ -306,6 +329,7 @@ bool ModoHeadless::interpretar_linha(const std::string &linha, int num_linha) {
         }
     }
 
+    // Instancia um filtro com seus parâmetros numéricos e o enfileira na cadeia ativa
     if (comando == "filtro") {
         std::string nome_filtro;
         if (!(iss >> nome_filtro)) {
@@ -321,6 +345,7 @@ bool ModoHeadless::interpretar_linha(const std::string &linha, int num_linha) {
             parametros.push_back(valor);
         }
 
+        // Se a leitura parou antes do fim da linha, havia algum token não numérico
         if (!iss.eof()) {
             std::cerr << "Erro na linha " << num_linha
                       << ": falha no filtro '" << nome_filtro
@@ -357,6 +382,7 @@ bool ModoHeadless::interpretar_linha(const std::string &linha, int num_linha) {
         }
     }
 
+    // Aplica todos os filtros enfileirados ao áudio atual, grava o WAV de saída e limpa a cadeia
     if (comando == "exportar") {
         std::string caminho;
         if (!(iss >> caminho)) {
@@ -366,6 +392,7 @@ bool ModoHeadless::interpretar_linha(const std::string &linha, int num_linha) {
             return false;
         }
 
+        // Verifica a flag opcional 'sobrescrever'
         bool sobrescrever = false;
         std::string opcao;
         if (iss >> opcao) {
@@ -386,6 +413,7 @@ bool ModoHeadless::interpretar_linha(const std::string &linha, int num_linha) {
             return false;
         }
 
+        // Executa filtro por filtro para contabilizar sucessos e falhas individualmente
         uint32_t qtd_filtros = cadeia.get_quantidade();
         int aplicados_neste_audio = 0;
 
@@ -413,6 +441,7 @@ bool ModoHeadless::interpretar_linha(const std::string &linha, int num_linha) {
             }
         }
 
+        // Grava o resultado no disco e reinicia a cadeia para o próximo comando do script
         try {
             GerenciadorArquivoWav::exportar(caminho, *audio_atual, sobrescrever);
             cadeia.limpar();
@@ -436,6 +465,8 @@ bool ModoHeadless::interpretar_linha(const std::string &linha, int num_linha) {
     return false;
 }
 
+// Mapeia o nome textual de cada filtro do script para o respectivo construtor,
+// validando a quantidade de argumentos informados.
 std::unique_ptr<FiltroAudio> ModoHeadless::criar_filtro(const std::string &nome,
                                                         const std::vector<double> &parametros) {
     if (nome == "volume") {
