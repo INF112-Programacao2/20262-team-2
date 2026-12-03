@@ -1,13 +1,15 @@
 #ifndef MODO_HEADLESS_HPP
 #define MODO_HEADLESS_HPP
 
+#include <cstdint>
 #include <memory>
 #include <string>
 #include <vector>
 
-#include "dados_audio.hpp"
 #include "cadeia_filtros.hpp"
+#include "dados_audio.hpp"
 #include "filtro_audio.hpp"
+#include "gerenciador_banco_dados.hpp"
 
 class ModoHeadless {
 public:
@@ -24,6 +26,10 @@ private:
     std::unique_ptr<DadosAudio> audio_atual;
     CadeiaFiltros cadeia;
     std::vector<std::string> nomes_filtros;
+
+    std::unique_ptr<GerenciadorBancoDados> banco;
+    bool usuario_autenticado;
+    int64_t id_usuario_atual;
 
     bool interpretar_linha(const std::string &linha, int num_linha);
 
