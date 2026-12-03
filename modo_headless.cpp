@@ -1,5 +1,6 @@
 #include "modo_headless.hpp"
-#include "gerenciador_arquivo_WAV.hpp"
+#include "excecoes_banco.hpp"
+#include "fabrica_filtros.hpp"
 #include "filtro_cortador.hpp"
 #include "filtro_distorcao.hpp"
 #include "filtro_eco.hpp"
@@ -9,14 +10,30 @@
 #include "filtro_normalizador_volume.hpp"
 #include "filtro_realce_freq.hpp"
 #include "filtro_volume.hpp"
+#include "gerenciador_arquivo_WAV.hpp"
 
 #include <fstream>
 #include <iostream>
 #include <sstream>
 #include <stdexcept>
+#include <utility>
+
+static std::string ler_resto_linha(std::istringstream &iss) {
+    std::string texto;
+    std::getline(iss >> std::ws, texto);
+    while (!texto.empty() && (texto.back() == ' ' || texto.back() == '\t' ||
+                              texto.back() == '\r' || texto.back() == '\n')) {
+        texto.pop_back();
+    }
+    return texto;
+}
 
 ModoHeadless::ModoHeadless(const std::string &caminho_script)
-    : caminho_script(caminho_script), sucessos(0), falhas(0) {
+    : caminho_script(caminho_script),
+      sucessos(0),
+      falhas(0),
+      usuario_autenticado(false),
+      id_usuario_atual(0) {
 }
 
 bool ModoHeadless::executar() {
@@ -44,6 +61,226 @@ bool ModoHeadless::interpretar_linha(const std::string &linha, int num_linha) {
 
     if (!(iss >> comando) || comando[0] == '#') {
         return true;
+    }
+
+    if (comando == "banco") {
+        std::string caminho_banco = ler_resto_linha(iss);
+        if (caminho_banco.empty()) {
+            std::cerr << "Erro na linha " << num_linha
+                      << ": faltou informar o caminho do banco de dados." << std::endl;
+            falhas++;
+            return false;
+        }
+
+        try {
+            banco = std::make_unique<GerenciadorBancoDados>(caminho_banco);
+            usuario_autenticado = false;
+            id_usuario_atual = 0;
+            std::cout << "Banco de dados conectado: " << caminho_banco << std::endl;
+            return true;
+        } catch (const std::exception &e) {
+            std::cerr << "Erro na linha " << num_linha << ": " << e.what() << std::endl;
+            banco.reset();
+            usuario_autenticado = false;
+            id_usuario_atual = 0;
+            falhas++;
+            return false;
+        }
+    }
+
+    if (comando == "cadastrar_usuario") {
+        std::string nome_usuario, senha;
+        if (!(iss >> nome_usuario >> senha)) {
+            std::cerr << "Erro na linha " << num_linha
+                      << ": uso esperado: cadastrar_usuario <usuario> <senha>" << std::endl;
+            falhas++;
+            return false;
+        }
+
+        if (banco == nullptr) {
+            std::cerr << "Erro na linha " << num_linha
+                      << ": nenhum banco de dados foi aberto antes de cadastrar usuario." << std::endl;
+            falhas++;
+            return false;
+        }
+
+        try {
+            int64_t novo_id = banco->cadastrar_usuario(nome_usuario, senha);
+            std::cout << "Usuario cadastrado: " << nome_usuario
+                      << " (id=" << novo_id << ")" << std::endl;
+            return true;
+        } catch (const std::exception &e) {
+            std::cerr << "Erro na linha " << num_linha << ": " << e.what() << std::endl;
+            falhas++;
+            return false;
+        }
+    }
+
+    if (comando == "login") {
+        std::string nome_usuario, senha;
+        if (!(iss >> nome_usuario >> senha)) {
+            std::cerr << "Erro na linha " << num_linha
+                      << ": uso esperado: login <usuario> <senha>" << std::endl;
+            falhas++;
+            return false;
+        }
+
+        if (banco == nullptr) {
+            std::cerr << "Erro na linha " << num_linha
+                      << ": nenhum banco de dados foi aberto antes do login." << std::endl;
+            falhas++;
+            return false;
+        }
+
+        try {
+            id_usuario_atual = banco->autenticar(nome_usuario, senha);
+            usuario_autenticado = true;
+            std::cout << "Login realizado: " << nome_usuario << std::endl;
+            return true;
+        } catch (const std::exception &e) {
+            std::cerr << "Erro na linha " << num_linha << ": " << e.what() << std::endl;
+            usuario_autenticado = false;
+            id_usuario_atual = 0;
+            falhas++;
+            return false;
+        }
+    }
+
+    if (comando == "salvar_preset") {
+        std::string nome_preset = ler_resto_linha(iss);
+        if (nome_preset.empty()) {
+            std::cerr << "Erro na linha " << num_linha
+                      << ": faltou informar o nome do preset para salvar." << std::endl;
+            falhas++;
+            return false;
+        }
+
+        if (banco == nullptr || !usuario_autenticado) {
+            std::cerr << "Erro na linha " << num_linha
+                      << ": e preciso abrir o banco e fazer login antes de salvar preset." << std::endl;
+            falhas++;
+            return false;
+        }
+
+        try {
+            banco->salvar_preset(id_usuario_atual, nome_preset, cadeia);
+            std::cout << "Preset salvo: " << nome_preset
+                      << " (" << cadeia.get_quantidade() << " filtro(s))" << std::endl;
+            return true;
+        } catch (const std::exception &e) {
+            std::cerr << "Erro na linha " << num_linha << ": " << e.what() << std::endl;
+            falhas++;
+            return false;
+        }
+    }
+
+    if (comando == "carregar_preset") {
+        std::string nome_preset = ler_resto_linha(iss);
+        if (nome_preset.empty()) {
+            std::cerr << "Erro na linha " << num_linha
+                      << ": faltou informar o nome do preset para carregar." << std::endl;
+            falhas++;
+            return false;
+        }
+
+        if (banco == nullptr || !usuario_autenticado) {
+            std::cerr << "Erro na linha " << num_linha
+                      << ": e preciso abrir o banco e fazer login antes de carregar preset." << std::endl;
+            falhas++;
+            return false;
+        }
+
+        try {
+            std::unique_ptr<CadeiaFiltros> preset = banco->carregar_preset(id_usuario_atual, nome_preset);
+            uint32_t qtd = preset->get_quantidade();
+
+            std::vector<std::unique_ptr<FiltroAudio>> novos_filtros;
+            std::vector<std::string> novos_nomes;
+            novos_filtros.reserve(qtd);
+            novos_nomes.reserve(qtd);
+
+            for (uint32_t i = 0; i < qtd; ++i) {
+                FiltroAudio *f = preset->get_filtro(i);
+                std::string tipo = f->get_tipo();
+                novos_filtros.push_back(FabricaFiltros::criar(tipo, f->get_parametros()));
+                novos_nomes.push_back(tipo);
+            }
+
+            cadeia.limpar();
+            nomes_filtros.clear();
+
+            for (uint32_t i = 0; i < qtd; ++i) {
+                cadeia.adicionar_filtro(std::move(novos_filtros[i]));
+                nomes_filtros.push_back(std::move(novos_nomes[i]));
+            }
+
+            std::cout << "Preset carregado: " << nome_preset
+                      << " (" << qtd << " filtro(s))" << std::endl;
+            return true;
+        } catch (const std::exception &e) {
+            std::cerr << "Erro na linha " << num_linha << ": " << e.what() << std::endl;
+            falhas++;
+            return false;
+        }
+    }
+
+    if (comando == "listar_presets") {
+        if (banco == nullptr || !usuario_autenticado) {
+            std::cerr << "Erro na linha " << num_linha
+                      << ": e preciso abrir o banco e fazer login antes de listar presets." << std::endl;
+            falhas++;
+            return false;
+        }
+
+        try {
+            uint32_t qtd = 0;
+            std::unique_ptr<std::string[]> lista = banco->listar_presets(id_usuario_atual, qtd);
+            std::cout << "Presets disponiveis (" << qtd << "):";
+            if (qtd == 0) {
+                std::cout << " nenhum";
+            } else {
+                for (uint32_t i = 0; i < qtd; ++i) {
+                    std::cout << (i == 0 ? " " : ", ") << lista[i];
+                }
+            }
+            std::cout << std::endl;
+            return true;
+        } catch (const std::exception &e) {
+            std::cerr << "Erro na linha " << num_linha << ": " << e.what() << std::endl;
+            falhas++;
+            return false;
+        }
+    }
+
+    if (comando == "excluir_preset") {
+        std::string nome_preset = ler_resto_linha(iss);
+        if (nome_preset.empty()) {
+            std::cerr << "Erro na linha " << num_linha
+                      << ": faltou informar o nome do preset para excluir." << std::endl;
+            falhas++;
+            return false;
+        }
+
+        if (banco == nullptr || !usuario_autenticado) {
+            std::cerr << "Erro na linha " << num_linha
+                      << ": e preciso abrir o banco e fazer login antes de excluir preset." << std::endl;
+            falhas++;
+            return false;
+        }
+
+        try {
+            if (banco->excluir_preset(id_usuario_atual, nome_preset)) {
+                std::cout << "Preset excluido: " << nome_preset << std::endl;
+            } else {
+                std::cout << "Aviso na linha " << num_linha
+                          << ": preset '" << nome_preset << "' nao existia." << std::endl;
+            }
+            return true;
+        } catch (const std::exception &e) {
+            std::cerr << "Erro na linha " << num_linha << ": " << e.what() << std::endl;
+            falhas++;
+            return false;
+        }
     }
 
     if (comando == "carregar") {
