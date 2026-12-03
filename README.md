@@ -57,8 +57,8 @@ O projeto atende dois públicos:
 - **Cadeia de filtros** (`CadeiaFiltros`): a saída de um filtro é a entrada do próximo; é possível adicionar, remover e reordenar antes de executar.
 - Processamento **inteiramente em RAM**, com alocação dinâmica sob medida (`std::unique_ptr`) e liberação segura da memória (inclusive em caso de exceção).
 - **Interface gráfica** com controles interativos e alertas de erro amigáveis.
-- **Modo headless (lote)** via scripts `.txt`, com validação de sintaxe e relatório de sucesso/falha por filtro e arquivo.
-- **Perfis e presets** de cadeias de filtros persistidos em banco de dados.
+- **Modo headless (lote)** via scripts `.txt`, com validação de sintaxe, suporte a autenticação/presets no banco de dados e relatório de sucesso/falha por filtro.
+- **Perfis e presets** de cadeias de filtros persistidos em banco de dados SQLite.
 
 ### 🔊 Filtros
 
@@ -81,7 +81,7 @@ O projeto atende dois públicos:
 | Modo | Descrição |
 |------|-----------|
 | **Interativo (GUI)** | O usuário escolhe o arquivo de entrada e o de saída, monta a cadeia de filtros, ajusta parâmetros (ganho, frequência de corte etc.), visualiza a cadeia e executa. Erros aparecem em pop-ups. |
-| **Headless (lote)** | Lê um script `.txt` com comandos de carregamento, aplicação de filtros e exportação, executa sequencialmente e informa o progresso e o status final no terminal. |
+| **Headless (lote)** | Lê um script `.txt` com comandos de banco de dados, carregamento de áudio, aplicação de filtros/presets e exportação, executa sequencialmente e informa o progresso e o status final no terminal. |
 
 ---
 
@@ -132,6 +132,7 @@ classDiagram
     CadeiaFiltros --> DadosAudio
     ModoHeadless --> GerenciadorArquivoWav
     ModoHeadless --> CadeiaFiltros
+    ModoHeadless --> GerenciadorBancoDados
     InterfaceGrafica --> GerenciadorArquivoWav
     InterfaceGrafica --> CadeiaFiltros
     InterfaceGrafica --> GerenciadorBancoDados
@@ -148,9 +149,9 @@ classDiagram
 | `FiltroAudio` *(abstrata)* | Molde comum a todos os filtros |
 | `FiltroX` *(derivadas)* | Implementam `processar()` com a manipulação específica de cada filtro |
 | `CadeiaFiltros` | Fila ordenada de filtros; adicionar, remover, reordenar e executar em sequência |
-| `ModoHeadless` | Interpreta scripts `.txt`, converte em comandos e executa o lote |
+| `ModoHeadless` | Interpreta scripts `.txt`, gerencia sessão/presets no banco e executa o processamento em lote |
 | `InterfaceGrafica` | Renderiza a GUI, captura interações e exibe estado, cadeia e alertas |
-| `GerenciadorBancoDados` | Persiste perfis e presets e os converte em instâncias de `CadeiaFiltros` |
+| `GerenciadorBancoDados` | Persiste perfis e presets em SQLite e os converte em instâncias de `CadeiaFiltros` |
 
 ---
 
@@ -180,12 +181,16 @@ Os critérios de aceitação completos e os Cartões CRC estão em [`docs/`](doc
 │   └── User Stories & Cartões CRC.pdf
 ├── include/
 │   ├── cabecalho_WAV.hpp
+│   ├── cortador_audio.hpp
 │   ├── dados_audio.hpp
 │   ├── excecoes_WAV.hpp
+│   ├── excecoes_banco.hpp
 │   ├── filtro_cortador.hpp
 │   ├── gerenciador_arquivo_WAV.hpp
+│   ├── gerenciador_banco_dados.hpp
 │   └── filtros/
 │       ├── cadeia_filtros.hpp
+│       ├── fabrica_filtros.hpp
 │       ├── filtro_audio.hpp
 │       ├── filtro_distorcao.hpp
 │       ├── filtro_eco.hpp
@@ -198,16 +203,19 @@ Os critérios de aceitação completos e os Cartões CRC estão em [`docs/`](doc
 │       └── funcoes_auxiliares.hpp
 ├── src/
 │   ├── cabecalho_WAV.cpp
+│   ├── cortador_audio.cpp
 │   ├── dados_audio.cpp
 │   ├── excecoes_WAV.cpp
+│   ├── excecoes_banco.cpp
 │   ├── filtro_cortador.cpp
 │   ├── gerenciador_arquivo_WAV.cpp
+│   ├── gerenciador_banco_dados.cpp
 │   └── filtros/
 ├── data/                # áudios de exemplo (.wav)
 ├── main.cpp             # ponto de entrada (CLI / modo headless)
 ├── modo_headless.hpp    # interface do interpretador de scripts em lote
 ├── modo_headless.cpp    # implementação do modo headless
-├── Makefile             # regras de compilação (g++ -std=c++17)
+├── Makefile             # regras de compilação (g++ -std=c++17 -lsqlite3)
 └── README.md
 ```
 
@@ -220,13 +228,21 @@ Os critérios de aceitação completos e os Cartões CRC estão em [`docs/`](doc
 | Linguagem | C++17 |
 | Formato de áudio | WAV (PCM 16-bit) |
 | Interface gráfica | a definir |
-| Banco de dados | a definir |
+| Banco de dados | SQLite 3 (`libsqlite3`) |
 | Build | Makefile / g++ |
 | Controle de versão | Git / GitHub |
 
 ---
 
 ## Como compilar e executar
+
+### Pré-requisitos (Linux / WSL)
+
+```bash
+sudo apt update && sudo apt install -y g++ make libsqlite3-dev
+```
+
+### Compilação e execução
 
 ```bash
 # Compilar o projeto
@@ -243,7 +259,9 @@ make
 
 ## 📝 Exemplo de script em lote
 
-Linhas vazias e comentários iniciados com `#` são ignorados. Os comandos suportados são:
+Linhas vazias e comentários iniciados com `#` são ignorados.
+
+### Comandos de áudio e filtros
 
 - `carregar <caminho_entrada.wav>` — carrega um arquivo `.wav` na memória e reinicia a cadeia de filtros atual.
 - `filtro <nome> [parametros...]` — adiciona um filtro à cadeia de processamento:
@@ -258,7 +276,17 @@ Linhas vazias e comentários iniciados com `#` são ignorados. Os comandos supor
   - `ganho_canal <ganho_esquerdo_db> <ganho_direito_db>` (ex.: `filtro ganho_canal 3.0 -2.0`)
 - `exportar <caminho_saida.wav> [sobrescrever]` — aplica os filtros da cadeia em sequência e grava o arquivo resultante.
 
-Exemplo de arquivo `script.txt`:
+### Comandos de banco de dados e presets
+
+- `banco <caminho_banco.db>` — abre ou cria o banco SQLite (aceita `:memory:` para banco temporário em RAM).
+- `cadastrar_usuario <usuario> <senha>` — cadastra um novo usuário no banco (1 a 50 caracteres).
+- `login <usuario> <senha>` — autentica o usuário e inicia a sessão no script.
+- `salvar_preset <nome_preset>` — salva a cadeia de filtros atual como um preset do usuário autenticado.
+- `carregar_preset <nome_preset>` — substitui a cadeia de filtros atual pelos filtros salvos no preset.
+- `listar_presets` — lista no terminal os presets salvos do usuário autenticado.
+- `excluir_preset <nome_preset>` — remove um preset salvo do usuário autenticado.
+
+### Exemplo 1: processamento direto
 
 ```text
 # Exemplo de processamento em lote
@@ -278,6 +306,26 @@ Arquivo exportado: data/saida_headless.wav (4 filtro(s) aplicado(s))
 Resumo: 4 filtro(s) aplicado(s) com sucesso, 0 falha(s).
 ```
 
+### Exemplo 2: autenticação e uso de presets
+
+```text
+# Abre o banco e autentica o usuario
+banco :memory:
+cadastrar_usuario daniel 1234
+login daniel 1234
+
+# Monta e salva um preset
+filtro limpa_ruido
+filtro volume 1.3
+salvar_preset voz_limpa
+listar_presets
+
+# Carrega um audio, aplica o preset salvo e exporta
+carregar data/tipoe2_limpo.wav
+carregar_preset voz_limpa
+exportar data/saida_preset.wav sobrescrever
+```
+
 ---
 
 ## Roadmap
@@ -288,8 +336,8 @@ Resumo: 4 filtro(s) aplicado(s) com sucesso, 0 falha(s).
 - [x] Filtros de acessibilidade (realce por frequência, limpeza de ruído, estéreo para mono, ganho por canal)
 - [x] Cadeia de filtros
 - [x] Modo headless
+- [x] Perfis e presets em banco de dados
 - [ ] Interface gráfica
-- [ ] Perfis e presets em banco de dados
 
 ---
 
