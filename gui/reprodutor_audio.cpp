@@ -4,6 +4,11 @@
 #include <QAudioDevice>
 #include <QAudioFormat>
 #include <QAudioSink>
+
+#include <QtGlobal>
+#if QT_VERSION < QT_VERSION_CHECK(6, 7, 0)
+namespace QtAudio = QAudio;
+#endif
 #include <QBuffer>
 #include <QMediaDevices>
 #include <QTimer>
