@@ -1,17 +1,64 @@
-//uso: ./processador_audio [entrada.wav] [saida.wav]
-//     ./processador_audio --headless <script.txt>
+// Uso: ./processador_audio                         -> modo interativo no terminal
+//      ./processador_audio --headless <script.txt> -> processamento em lote via script
+//      ./processador_audio <entrada.wav> [saida.wav] -> processamento rápido direto
+
+#include <algorithm>
+#include <cstdint>
+#include <cstdlib>
 #include <filesystem>
 #include <iostream>
 #include <memory>
 #include <string>
+#include <stdexcept>
+#include <vector>
+
+
 #include "cadeia_filtros.hpp"
-#include "filtro_distorcao.hpp"
-#include "filtro_eco.hpp"
-#include "filtro_limpa_ruido.hpp"
-#include "filtro_realce_freq.hpp"
-#include "filtro_volume.hpp"
+#include "fabrica_filtros.hpp"
 #include "gerenciador_arquivo_WAV.hpp"
+#include "gerenciador_banco_dados.hpp"
 #include "modo_headless.hpp"
+
+
+namespace {
+
+// Lê uma linha inteira do terminal (evita problemas de '\n' sobrando no buffer)
+std::string ler_linha(const std::string &prompt) {
+    std::cout << prompt;
+    std::string linha;
+    if (!std::getline(std::cin, linha)) {
+        std::cout << "\nEncerrando programa." << std::endl;
+        std::exit(0);
+    }
+    while (!linha.empty() && (linha.front() == ' ' || linha.front() == '\t')) {
+        linha.erase(linha.begin());
+    }
+    while (!linha.empty() && (linha.back() == ' ' || linha.back() == '\t' ||
+                              linha.back() == '\r' || linha.back() == '\n')) {
+        linha.pop_back();
+    }
+    return linha;
+}
+
+// Lê um número inteiro dentro de um intervalo fechado [min_op, max_op]
+int ler_opcao(const std::string &prompt, int min_op, int max_op) {
+    while (true) {
+        std::string texto = ler_linha(prompt);
+        try {
+            size_t pos = 0;
+            int valor = std::stoi(texto, &pos);
+            if (pos == texto.size() && valor >= min_op && valor <= max_op) {
+                return valor;
+            }
+        } catch (...) {
+        }
+        std::cout << "Opcao invalida. Digite um numero entre "
+                  << min_op << " e " << max_op << "." << std::endl;
+    }
+}
+
+
+
 
 int main(int argc, char *argv[]) {
     if (argc >= 2 && std::string(argv[1]) == "--headless") {
