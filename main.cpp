@@ -301,7 +301,6 @@ static void configurar_sessao(std::unique_ptr<GerenciadorBancoDados> &banco,
                        bool &logado,
                        int64_t &id_usuario,
                        std::string &nome_usuario) {
-    const std::string caminho_banco = "data/banco.db";
 
     while (true) {
         std::cout << "\n=== Acesso ao Sistema ===\n"
@@ -324,8 +323,9 @@ static void configurar_sessao(std::unique_ptr<GerenciadorBancoDados> &banco,
 
         try {
             if (banco == nullptr) {
-                std::filesystem::create_directories("data");
-                banco = std::make_unique<GerenciadorBancoDados>(caminho_banco);
+                std::filesystem::path caminho_banco = obter_caminho_banco();
+                std::filesystem::create_directories(caminho_banco.parent_path());
+                banco = std::make_unique<GerenciadorBancoDados>(caminho_banco.string());
             }
 
             std::string usuario = ler_linha("Usuario: ");
