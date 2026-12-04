@@ -7,8 +7,37 @@
 #include "filtro_normalizador_volume.hpp"
 #include "filtro_realce_freq.hpp"
 #include "filtro_volume.hpp"
-#include "filtro_cortador.hpp"                    
+#include "cortador_audio.hpp"                    
 #include <stdexcept>
+
+
+
+
+// Adapta CortadorAudio (independente de FiltroAudio) para entrar na CadeiaFiltros, como a cadeia so aceita objetos que herdam de FiltroAudio 
+//é preciso ajustar o cortador para parecer um filtro, seguindo a herança, e ajustando os metodos mas mantendo a funcionalidade e atributos da classe cortador
+class AdaptadorCortador : public FiltroAudio {
+public:
+    explicit AdaptadorCortador(double inicio_ms, double fim_ms = CortadorAudio::ate_o_fim)
+        : cortador(inicio_ms, fim_ms) {}
+
+    void processar(DadosAudio &audio) override {
+        cortador.cortar(audio);
+    }
+
+    std::string get_tipo() const override {
+        return "Cortador";
+    }
+
+    std::string get_parametros() const override {
+        std::string fim = (cortador.get_fim_ms() == CortadorAudio::ate_o_fim)
+                              ? "fim"
+                              : std::to_string(cortador.get_fim_ms());
+        return "inicio_ms=" + std::to_string(cortador.get_inicio_ms()) + ",fim_ms=" + fim;
+    }
+
+private:
+    CortadorAudio cortador;
+};
 
 //confere se o filtro recebeu a quantidade certa de números
 static void exigir(const std::string &tipo, uint32_t quantidade, uint32_t esperado) {
@@ -103,7 +132,7 @@ static uint32_t ler_numeros(const std::string &texto, double *saida, uint32_t ma
         
         std::string valor_texto = texto.substr(inicio, fim - inicio);
         if (aceita_fim && e_a_palavra_fim(valor_texto))
-            saida[quantidade++] = FiltroCortador::ate_o_fim;
+            saida[quantidade++] = CortadorAudio::ate_o_fim;
         else
             saida[quantidade++] = ler_decimal(valor_texto);
         pos = fim;
@@ -149,9 +178,9 @@ std::unique_ptr<FiltroAudio> FabricaFiltros::criar(const std::string &tipo, cons
     }
     if (tipo == "Cortador") {
     if (n == 1)   // só o início: corta até o final do áudio
-        return std::unique_ptr<FiltroAudio>(new FiltroCortador(p[0]));
+        return std::unique_ptr<FiltroAudio>(new AdaptadorCortador(p[0])); //aqui usamos o adaptador pra poder colocar o cortador na cadeia
     exigir(tipo, n, 2);
-    return std::unique_ptr<FiltroAudio>(new FiltroCortador(p[0], p[1]));
+    return std::unique_ptr<FiltroAudio>(new AdaptadorCortador(p[0], p[1]));
 }
     throw std::invalid_argument("FabricaFiltros: filtro desconhecido: " + tipo);
 }
@@ -160,3 +189,4 @@ std::unique_ptr<FiltroAudio> FabricaFiltros::criar(const std::string &tipo, cons
     double valores[max_parametros];
     uint32_t quantidade = ler_numeros(parametros_texto, valores, max_parametros, tipo == "Cortador");
     return criar(tipo, valores, quantidade);
+}

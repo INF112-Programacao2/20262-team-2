@@ -1,7 +1,7 @@
 #include "modo_headless.hpp"
 #include "excecoes_banco.hpp"
 #include "fabrica_filtros.hpp"
-#include "filtro_cortador.hpp"
+#include "cortador_audio.hpp"
 #include "filtro_distorcao.hpp"
 #include "filtro_eco.hpp"
 #include "filtro_estereo_mono.hpp"
@@ -552,13 +552,10 @@ std::unique_ptr<FiltroAudio> ModoHeadless::criar_filtro(const std::string &nome,
         return nullptr;
     }
 
-    if (nome == "cortador") {
-        if (parametros.size() == 1) {
-            return std::unique_ptr<FiltroAudio>(new FiltroCortador(parametros[0]));
-        }
-        if (parametros.size() == 2) {
-            return std::unique_ptr<FiltroAudio>(
-                new FiltroCortador(parametros[0], parametros[1]));
+   if (nome == "cortador") {
+        if (parametros.size() == 1 || parametros.size() == 2) {
+            return FabricaFiltros::criar("Cortador", parametros.data(),
+                                         static_cast<uint32_t>(parametros.size()));
         }
         std::cerr << "Uso esperado: filtro cortador <inicio_ms> [fim_ms]" << std::endl;
         return nullptr;
