@@ -1,18 +1,28 @@
-//main de teste: carrega um WAV, aplica uma cadeia de filtros e exporta o resultado
 //uso: ./processador_audio [entrada.wav] [saida.wav]
+//     ./processador_audio --headless <script.txt>
 #include <filesystem>
 #include <iostream>
 #include <memory>
 #include <string>
 #include "cadeia_filtros.hpp"
 #include "filtro_distorcao.hpp"
+#include "filtro_eco.hpp"
 #include "filtro_limpa_ruido.hpp"
 #include "filtro_realce_freq.hpp"
 #include "filtro_volume.hpp"
-#include "filtro_eco.hpp"
 #include "gerenciador_arquivo_WAV.hpp"
+#include "modo_headless.hpp"
 
 int main(int argc, char *argv[]) {
+    if (argc >= 2 && std::string(argv[1]) == "--headless") {
+        if (argc != 3) {
+            std::cerr << "Uso: " << argv[0] << " --headless <caminho_script.txt>" << std::endl;
+            return 1;
+        }
+        ModoHeadless headless(argv[2]);
+        return headless.executar() ? 0 : 1;
+    }
+
     std::string entrada = (argc > 1) ? argv[1] : "data/tipoe2_limpo.wav";
     std::string saida = (argc > 2) ? argv[2] : "data/saida/tipoeh.wav";
 
@@ -28,7 +38,7 @@ int main(int argc, char *argv[]) {
         cadeia.adicionar_filtro(std::unique_ptr<FiltroAudio>(new FiltroRealceFreq(2500.0, 6.0)));
         cadeia.adicionar_filtro(std::unique_ptr<FiltroAudio>(new FiltroVolume(1.5)));
         cadeia.adicionar_filtro(std::unique_ptr<FiltroAudio>(new FiltroEco(1000.0, 0.65)));
-         cadeia.adicionar_filtro(std::unique_ptr<FiltroAudio>(new FiltroDistorcao(18.0, 0.20,0.45)));
+        cadeia.adicionar_filtro(std::unique_ptr<FiltroAudio>(new FiltroDistorcao(18.0, 0.20, 0.45)));
 
         std::cout << "Aplicando " << cadeia.get_quantidade() << " filtros:" << std::endl;
         for (uint32_t i = 0; i < cadeia.get_quantidade(); i++)
@@ -38,7 +48,7 @@ int main(int argc, char *argv[]) {
 
         std::filesystem::path pasta = std::filesystem::path(saida).parent_path();
         if (!pasta.empty())
-            std::filesystem::create_directories(pasta); //cria a pasta de saída se não existir
+            std::filesystem::create_directories(pasta);
 
         GerenciadorArquivoWav::exportar(saida, *audio);
         std::cout << "Exportado: " << saida << std::endl;

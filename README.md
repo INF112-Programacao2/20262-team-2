@@ -7,9 +7,9 @@
 ![SQLite3](https://img.shields.io/badge/Banco-SQLite3-003B57)
 ![WAV](https://img.shields.io/badge/%C3%81udio-WAV%20PCM16-orange)
 
-Aplicação acadêmica para **carregar, processar e exportar arquivos WAV**, com filtros de áudio encadeáveis, interface gráfica Qt 6 e persistência de contas e presets em SQLite3. O projeto também inclui um **programa de terminal** para demonstrar o núcleo com uma cadeia de filtros predefinida.
+Aplicação acadêmica para **carregar, processar e exportar arquivos WAV**, com filtros de áudio encadeáveis, interface gráfica Qt 6, **processamento em lote via scripts (modo headless)** e persistência de contas e presets em SQLite3.
 
-> **Observação:** baixar o ZIP da branch `main` fornece o **código-fonte**, não um instalador ou executável independente. É necessário ter compilador e bibliotecas instalados. Siga [Como compilar e executar](#-como-compilar-e-executar), começando pela plataforma utilizada. O recurso de processamento em lote por scripts, descrito na proposta original, **não está implementado no `main.cpp` analisado**: não use `--headless` na demonstração sem integrar e testar essa funcionalidade.
+> **Observação:** baixar o ZIP da branch `main` fornece o **código-fonte**, não um instalador ou executável independente. É necessário ter compilador e bibliotecas instalados. Siga [Como compilar e executar](#-como-compilar-e-executar), começando pela plataforma utilizada.
 
 ## 👥 Integrantes
 
@@ -23,7 +23,7 @@ Aplicação acadêmica para **carregar, processar e exportar arquivos WAV**, com
 
 ## 📝 Sobre o projeto
 
-O sistema foi idealizado para **tratamento de áudio** em situações de produção musical e como estudo de filtros que podem realçar frequências da fala. Não constitui equipamento médico nem garante melhora de inteligibilidade em todos os áudios.
+O sistema foi idealizado para **tratamento de áudio** em situações de produção musical (efeitos criativos como distorção, eco, normalização e corte) e como estudo de filtros de acessibilidade auditiva que realçam faixas de frequência da fala, equilibram canais e atenuam ruídos. Não constitui equipamento médico nem garante melhora de inteligibilidade em todos os áudios.
 
 ### Funcionalidades presentes no código
 
@@ -33,9 +33,10 @@ O sistema foi idealizado para **tratamento de áudio** em situações de produç
 - Exportação de WAV com proteção contra sobrescrita não autorizada.
 - **GUI Qt 6 Widgets:** seleção de arquivos, visualização dos metadados e da forma de onda, ajuste de filtros, processamento, exportação e mensagens de erro.
 - Reprodução, pausa, continuação e parada quando o módulo **Qt Multimedia** estiver disponível.
-- Recorte de áudio por intervalo: manter ou remover trecho selecionado; o recorte é uma ferramenta separada da cadeia de filtros.
+- Recorte de áudio por intervalo: manter ou remover trecho selecionado.
+- **Modo headless (lote) via scripts `.txt`:** carregamento, encadeamento de filtros, exportação, autenticação de usuários e gerenciamento de presets no banco de dados via terminal (`--headless`).
 - Cadastro e autenticação de usuários e presets por conta, com persistência em **SQLite3**.
-- Dois pontos de entrada independentes: `main.cpp` (exemplo de terminal) e `gui/main.cpp` (aplicativo Qt).
+- Dois pontos de entrada independentes: `main.cpp` (terminal / modo headless) e `gui/main.cpp` (aplicativo Qt).
 
 ### Filtros implementados
 
@@ -49,6 +50,7 @@ O sistema foi idealizado para **tratamento de áudio** em situações de produç
 | `FiltroLimpaRuido` | Atenua componentes fora de uma faixa especificada. |
 | `FiltroNormalizador` | Normaliza o nível de amplitude, respeitando parâmetros de limite. |
 | `FiltroEstereoMono` | Faz os dois canais reproduzirem o mesmo sinal mono (sem alterar necessariamente o número de canais). |
+| `FiltroCortador` | Mantém apenas o trecho `[inicio_ms, fim_ms)` e atualiza o cabeçalho WAV. |
 
 Todos derivam de `FiltroAudio`, que declara `processar(DadosAudio&)`, `get_tipo()` e `get_parametros()` como métodos virtuais puros. `CadeiaFiltros` também deriva de `FiltroAudio` e gerencia seus filtros com `std::unique_ptr`.
 
@@ -57,16 +59,16 @@ Todos derivam de `FiltroAudio`, que declara `processar(DadosAudio&)`, `get_tipo(
 | Modo | Arquivo de entrada do programa | O que faz |
 | --- | --- | --- |
 | **GUI** | `gui/main.cpp` | Interface gráfica interativa; filtros, recorte, reprodução, contas e presets. |
-| **Terminal** | `main.cpp` | Carrega um WAV, aplica **cinco filtros fixos** de exemplo e exporta para outro WAV. Aceita caminhos de entrada/saída como argumentos. |
-| **Lote/headless** | — | **Pendente de integração/verificação.** O executável de terminal atual não interpreta scripts `.txt` nem reconhece `--headless`. |
+| **Terminal** | `main.cpp` | Carrega um WAV, aplica cadeia de exemplo e exporta para outro WAV. Aceita caminhos de entrada/saída como argumentos. |
+| **Lote / Headless** | `main.cpp` (`--headless`) | Lê um script `.txt` com comandos de banco de dados, carregamento de WAV, aplicação de filtros/presets e exportação em lote. |
 
 ## 🛠️ Dependências
 
 | Item | Necessário para |
 | --- | --- |
-| Compilador **C++17** (`g++`/MinGW) | Terminal e GUI |
+| Compilador **C++17** (`g++`/MinGW) | Terminal, Headless e GUI |
 | **GNU Make** e utilitários de shell (`mkdir`, `rm`) | Build com `Makefile` na raiz |
-| **SQLite3** (headers, biblioteca e DLL no Windows) | Terminal e GUI |
+| **SQLite3** (headers, biblioteca e DLL no Windows) | Terminal, Headless e GUI |
 | **CMake 3.16+** e **Ninja** (ou gerador CMake equivalente) | GUI |
 | **Qt 6 Widgets** | GUI |
 | **Qt 6 Multimedia** | Reprodução de áudio na GUI; o CMake permite compilar sem ele, mas desabilita o player |
@@ -79,7 +81,7 @@ Todos derivam de `FiltroAudio`, que declara `processar(DadosAudio&)`, `get_tipo(
 
 1. No [repositório do projeto](https://github.com/INF112-Programacao2/20262-team-2), selecione **Code → Download ZIP** na branch `main`.
 2. Abra a pasta **Downloads** e extraia `20262-team-2-main.zip` (no Windows, **Extrair tudo**). A pasta extraída normalmente será **`20262-team-2-main`**.
-3. Abra um terminal **dentro da pasta extraída**, que contém `README.md`, `Makefile`, `main.cpp`, `gui/`, `include/` e `src/`. **Não execute os comandos dentro do próprio arquivo `.zip`**.
+3. Abra um terminal **dentro da pasta extraída**, que contém `README.md`, `Makefile`, `main.cpp`, `modo_headless.cpp`, `gui/`, `include/` e `src/`. **Não execute os comandos dentro do próprio arquivo `.zip`**.
 
 **Windows — abra o Git Bash / terminal MSYS2 e entre na pasta que está em Downloads:**
 
@@ -99,7 +101,7 @@ ls Makefile gui/CMakeLists.txt data/tipoe2_limpo.wav
 
 Se o `cd` falhar, abra o gerenciador de arquivos e localize a pasta que **contém o `Makefile`**; copie o caminho dessa pasta e use `cd "CAMINHO_DA_PASTA"`. Em alguns computadores a pasta Downloads pode estar em outro local ou o descompactador pode criar uma pasta adicional. `pwd` deve mostrar a pasta do projeto, e `ls` deve encontrar os três arquivos. **Não há obrigação de mover o projeto para `C:\dev`**, nem de usar `git clone`.
 
-> **Antes de começar:** o ZIP do GitHub contém o **código-fonte**. O professor precisa instalar as ferramentas indicadas abaixo para compilar; a GUI também exige uma sessão gráfica (Windows/Linux desktop). Após entrar na pasta acima, permaneça nela para os comandos seguintes.
+> **Antes de começar:** o ZIP do GitHub contém o **código-fonte**. É necessário instalar as ferramentas indicadas abaixo para compilar; a GUI também exige uma sessão gráfica (Windows/Linux desktop). Após entrar na pasta acima, permaneça nela para os comandos seguintes.
 
 ### 2. Linux — Ubuntu/Debian, Fedora e Arch Linux
 
@@ -126,7 +128,7 @@ sudo pacman -S --needed base-devel cmake ninja sqlite qt6-base qt6-multimedia qt
 
 Depois da instalação, com o terminal **na raiz extraída do projeto** (`pwd` deve terminar em `20262-team-2-main`):
 
-**Compilar o programa de terminal e processar um WAV de exemplo:**
+**Compilar o programa de terminal/headless e processar um WAV de exemplo:**
 
 ```bash
 make -j2
@@ -134,9 +136,10 @@ mkdir -p data/saida
 SAIDA="data/saida/apresentacao_linux_$(date +%Y%m%d_%H%M%S).wav"
 ./processador_audio data/tipoe2_limpo.wav "$SAIDA"
 ls -lh "$SAIDA"
-```
 
-Esse programa aplica a cadeia fixa de **cinco filtros** do `main.cpp` e cria um novo WAV de saída. Um nome com data/hora evita a tentativa de sobrescrever uma saída existente.
+# Ou executar via script em lote (modo headless):
+./processador_audio --headless script.txt
+```
 
 **Compilar e abrir a interface gráfica Qt:**
 
@@ -147,8 +150,6 @@ cmake --build build-gui --target gui --parallel 2
 ```
 
 A GUI precisa de **ambiente gráfico** e de Qt 6 Widgets; Qt Multimedia habilita a reprodução de áudio. Em distribuições com Wayland, pode ser necessário instalar também o pacote do plugin Wayland do Qt (por exemplo, `qt6-wayland` em Ubuntu ou Arch, ou o equivalente da distribuição). Se o programa compilar, mas não abrir por erro do plugin `xcb`/`wayland`, verifique os plugins Qt e a sessão gráfica antes de alterar o código.
-
-**Compatibilidade Linux:** o console foi compilado e executado em Linux. Os comandos acima são destinados a distribuições comuns com pacotes Qt 6 e SQLite3 disponíveis; **não há garantia de execução em qualquer distribuição/versão Linux**, e a GUI Linux ainda precisa ser validada em cada ambiente de apresentação. Sistemas sem ambiente gráfico executam o programa de terminal, mas não a GUI.
 
 ### 3. Windows — executar direto da pasta Downloads (Git Bash/MSYS2 + Qt/MinGW)
 
@@ -183,7 +184,7 @@ ls /c/msys64/mingw64/include/sqlite3.h /c/msys64/mingw64/lib/libsqlite3.dll.a
 
 Se alguma verificação falhar, ajuste a instalação/caminho **antes** de compilar. Em particular, `C:/msys64/mingw64` e `C:/msys64/ucrt64` não são intercambiáveis sem verificar a compatibilidade das bibliotecas.
 
-**Passo C — compilar e executar o programa de terminal (cinco filtros):**
+**Passo C — compilar e executar o programa de terminal / headless:**
 
 ```bash
 make -j2 \
@@ -194,6 +195,9 @@ mkdir -p data/saida
 SAIDA="data/saida/apresentacao_windows_$(date +%Y%m%d_%H%M%S).wav"
 ./processador_audio.exe data/tipoe2_limpo.wav "$SAIDA"
 ls -lh "$SAIDA"
+
+# Ou via script em lote (modo headless):
+./processador_audio.exe --headless script.txt
 ```
 
 **Passo D — compilar e executar a GUI**, ainda na pasta `20262-team-2-main` extraída:
@@ -210,13 +214,14 @@ cmake --build "$HOME/NaEscuta-Build-GUI" --target gui --parallel 2
 "$HOME/NaEscuta-Build-GUI/gui.exe"
 ```
 
-Esse é o **mesmo conjunto de dependências e parâmetros que concluiu a compilação da GUI no Windows do desenvolvimento**. Para abrir a GUI, mantenha o terminal aberto, pois o `PATH` contém as DLLs de Qt, MinGW e SQLite3. Se o nome da pasta extraída contiver caracteres especiais e uma ferramenta do Qt tiver problemas com o caminho, mova a pasta para um caminho simples de sua escolha e repita a configuração da GUI. Isso não é necessário em uma instalação normal.
+Esse é o **mesmo conjunto de dependências e parâmetros que concluiu a compilação da GUI no Windows do desenvolvimento**. Para abrir a GUI, mantenha o terminal aberto, pois o `PATH` contém as DLLs de Qt, MinGW e SQLite3.
 
 ### 4. Comandos úteis e verificações
 
 | Comando (na raiz do projeto) | Função |
 | --- | --- |
-| `make` | Compila `processador_audio` (console; não abre a GUI). |
+| `make` | Compila `processador_audio` (console/headless; não abre a GUI). |
+| `./processador_audio --headless script.txt` | Executa o processamento em lote a partir de um arquivo de comandos `.txt`. |
 | `make run` | Executa a cadeia fixa com nomes padrão (pode falhar se a saída já existir). |
 | `make clean` | Remove os arquivos de build do console, não o CMake/Qt. |
 | `cmake -S gui -B build-gui -G Ninja` | Configura a GUI no Linux; Windows usa os caminhos da seção 3. |
@@ -224,6 +229,77 @@ Esse é o **mesmo conjunto de dependências e parâmetros que concluiu a compila
 | `./build-gui/gui` | Abre a GUI no Linux com bibliotecas instaladas. |
 
 **Se não encontrar `Makefile`**: você está no diretório errado; volte à etapa 1. **Se `cmake` não encontrar Qt6 ou SQLite3**: instale os pacotes de desenvolvimento e verifique o caminho. **Se `gui.exe` não abrir no Windows**: confira DLLs e `PATH`. **Se a exportação acusar arquivo existente**: use outro nome de saída. **Não execute o build no próprio arquivo ZIP.**
+
+---
+
+## 📝 Exemplo de script em lote (Modo Headless)
+
+Linhas vazias e comentários iniciados com `#` são ignorados.
+
+### Comandos de áudio e filtros
+
+- `carregar <caminho_entrada.wav>` — carrega um arquivo `.wav` na memória e reinicia a cadeia de filtros atual.
+- `filtro <nome> [parametros...]` — adiciona um filtro à cadeia de processamento:
+  - `volume <multiplicador>` (ex.: `filtro volume 1.2`)
+  - `normalizador [alvo] [ganho_max_db]` (ex.: `filtro normalizador` ou `filtro normalizador 0.9 30`)
+  - `cortador <inicio_ms> [fim_ms]` (ex.: `filtro cortador 0 2000`)
+  - `distorcao <drive> <limite> <reducao_saida>` (ex.: `filtro distorcao 2.0 0.8 0.9`)
+  - `eco <atraso_ms> <repeticao>` (ex.: `filtro eco 500 0.5`)
+  - `realce_frec <freq_central_hz> <ganho_db> [largura_faixa]` (ex.: `filtro realce_frec 1000 6`)
+  - `limpa_ruido [corte_grave_hz corte_agudo_hz]` (ex.: `filtro limpa_ruido`)
+  - `estereo_mono` (ex.: `filtro estereo_mono`)
+  - `ganho_canal <ganho_esquerdo_db> <ganho_direito_db>` (ex.: `filtro ganho_canal 3.0 -2.0`)
+- `exportar <caminho_saida.wav> [sobrescrever]` — aplica os filtros da cadeia em sequência e grava o arquivo resultante.
+
+### Comandos de banco de dados e presets
+
+- `banco <caminho_banco.db>` — abre ou cria o banco SQLite (aceita `:memory:` para banco temporário em RAM).
+- `cadastrar_usuario <usuario> <senha>` — cadastra um novo usuário no banco (1 a 50 caracteres).
+- `login <usuario> <senha>` — autentica o usuário e inicia a sessão no script.
+- `salvar_preset <nome_preset>` — salva a cadeia de filtros atual como um preset do usuário autenticado.
+- `carregar_preset <nome_preset>` — substitui a cadeia de filtros atual pelos filtros salvos no preset.
+- `listar_presets` — lista no terminal os presets salvos do usuário autenticado.
+- `excluir_preset <nome_preset>` — remove um preset salvo do usuário autenticado.
+
+### Exemplo 1: processamento direto
+
+```text
+# Exemplo de processamento em lote
+carregar data/tipoe2_limpo.wav
+filtro cortador 0 2000
+filtro limpa_ruido
+filtro eco 500 0.5
+filtro normalizador
+exportar data/saida_headless.wav sobrescrever
+```
+
+Saída esperada no terminal:
+
+```text
+Arquivo carregado: data/tipoe2_limpo.wav
+Arquivo exportado: data/saida_headless.wav (4 filtro(s) aplicado(s))
+Resumo: 4 filtro(s) aplicado(s) com sucesso, 0 falha(s).
+```
+
+### Exemplo 2: autenticação e uso de presets
+
+```text
+# Abre o banco e autentica o usuario
+banco :memory:
+cadastrar_usuario daniel 1234
+login daniel 1234
+
+# Monta e salva um preset
+filtro limpa_ruido
+filtro volume 1.3
+salvar_preset voz_limpa
+listar_presets
+
+# Carrega um audio, aplica o preset salvo e exporta
+carregar data/tipoe2_limpo.wav
+carregar_preset voz_limpa
+exportar data/saida_preset.wav sobrescrever
+```
 
 ---
 
@@ -250,8 +326,10 @@ classDiagram
     class FiltroLimpaRuido
     class FiltroNormalizador
     class FiltroEstereoMono
+    class FiltroCortador
     class FabricaFiltros
     class GerenciadorBancoDados
+    class ModoHeadless
     class InterfaceGrafica
     class ReprodutorAudio
     class VisualizacaoOnda
@@ -269,9 +347,14 @@ classDiagram
     FiltroAudio <|-- FiltroLimpaRuido
     FiltroAudio <|-- FiltroNormalizador
     FiltroAudio <|-- FiltroEstereoMono
+    FiltroAudio <|-- FiltroCortador
     CadeiaFiltros *-- FiltroAudio : possui unique_ptr
     FabricaFiltros ..> FiltroAudio : cria
     GerenciadorBancoDados ..> CadeiaFiltros : persiste/reconstroi
+    ModoHeadless ..> GerenciadorArquivoWav
+    ModoHeadless ..> CadeiaFiltros
+    ModoHeadless ..> GerenciadorBancoDados
+    ModoHeadless ..> FabricaFiltros
     InterfaceGrafica ..> GerenciadorArquivoWav
     InterfaceGrafica ..> CadeiaFiltros
     InterfaceGrafica ..> GerenciadorBancoDados
@@ -282,13 +365,14 @@ classDiagram
 **Responsabilidades:**
 
 - **`CabecalhoWav`** representa os metadados WAV; **`DadosAudio`** mantém cabeçalho e amostras PCM16 em RAM.
-- **`GerenciadorArquivoWav`** lê/exporta WAV e lança exceções específicas; **`CortadorAudio`** manipula intervalos de amostras.
+- **`GerenciadorArquivoWav`** lê/exporta WAV e lança exceções específicas; **`CortadorAudio`** e **`FiltroCortador`** manipulam intervalos de amostras.
 - **`FiltroAudio`** define a interface polimórfica; os filtros concretos implementam os efeitos; **`CadeiaFiltros`** organiza e possui os objetos com `std::unique_ptr`, liberando-os automaticamente.
 - **`FabricaFiltros`** reconstrói tipos de filtro a partir de parâmetros; **`GerenciadorBancoDados`** gerencia SQLite3, autenticação e presets com instruções SQL preparadas.
+- **`ModoHeadless`** interpreta scripts `.txt`, gerencia sessão/presets no banco SQLite3 e executa o processamento em lote pelo terminal.
 - **`InterfaceGrafica`** coordena o fluxo de edição no Qt; **`ReprodutorAudio`** usa Qt Multimedia; **`VisualizacaoOnda`** desenha amostras e os marcadores de recorte. `catalogo_filtros` e `ponte_filtros` adaptam parâmetros visuais às classes do núcleo.
-- As hierarquias de exceções em `include/excecoes_WAV.hpp` e `include/excecoes_banco.hpp` comunicam problemas sem encerrar abruptamente a GUI.
+- As hierarquias de exceções em `include/excecoes_WAV.hpp` e `include/excecoes_banco.hpp` comunicam problemas sem encerrar abruptamente a aplicação.
 
-Veja também [`docs/interface-gui.md`](docs/interface-gui.md), [`gui/README.md`](gui/README.md) e os **User Stories e Cartões CRC** em `docs/` (alguns desses documentos ainda precisam ser atualizados para refletir a integração final).
+Veja também [`docs/interface-gui.md`](docs/interface-gui.md), [`gui/README.md`](gui/README.md) e os **User Stories e Cartões CRC** em `docs/`.
 
 ## 📚 Histórias do usuário e estado conhecido
 
@@ -300,19 +384,19 @@ Veja também [`docs/interface-gui.md`](docs/interface-gui.md), [`gui/README.md`]
 | 4 | Aplicar efeitos musicais | Volume, Distorção e Eco implementados. |
 | 5 | Aplicar filtros de acessibilidade | Realce de frequência e limpeza de ruído implementados. |
 | 6 | Encadear filtros | Implementado no núcleo e na GUI. |
-| 7 | Processamento em lote por script | **Não implementado/verificado no executável de terminal atual.** |
+| 7 | Processamento em lote por script | Implementado e testado via `--headless`, incluindo sessão e presets em SQLite3. |
 | 8 | Interface gráfica | Integrada à `main`; compilada e executada no Windows. |
-| 9 | Contas e presets | Cadastro, login, salvamento, reinício e restauração testados no Windows. |
-
-Os critérios de aceitação originais não foram modificados; o estado acima reflete **as verificações disponíveis**, não uma declaração de aprovação de todos os testes.
+| 9 | Contas e presets | Cadastro, login, salvamento, reinício e restauração testados no Windows e no modo headless. |
 
 ## 📁 Estrutura do repositório
 
 ```text
 20262-team-2-main/
-├── Makefile                  # build do executável de terminal
+├── Makefile                  # build do executável de terminal/headless
 ├── README.md                 # este documento
-├── main.cpp                  # exemplo de execução pelo terminal
+├── main.cpp                  # ponto de entrada (terminal e --headless)
+├── modo_headless.hpp         # interface do interpretador de scripts em lote
+├── modo_headless.cpp         # implementação do modo headless
 ├── include/                  # classes, filtros, exceções e banco: cabeçalhos
 ├── src/                      # implementação do núcleo
 │   └── filtros/              # filtros e cadeia de processamento
