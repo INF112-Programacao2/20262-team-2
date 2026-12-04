@@ -3,6 +3,7 @@
 //      ./processador_audio <entrada.wav> [saida.wav] -> processamento rápido direto
 
 #include <algorithm>
+#include<cctype>
 #include <cstdint>
 #include <cstdlib>
 #include <filesystem>
@@ -18,9 +19,41 @@
 #include "gerenciador_banco_dados.hpp"
 #include "modo_headless.hpp"
 
-namespace{
+// Retorna o mesmo caminho de banco SQLite utilizado pela GUI (QStandardPaths::AppDataLocation)
+static std::filesystem::path obter_caminho_banco() {
+    std::filesystem::path base;
+
+#ifdef _WIN32
+    if (const char *local_app_data = std::getenv("LOCALAPPDATA");
+        local_app_data != nullptr && *local_app_data != '\0') {
+        base = local_app_data;
+    } else if (const char *app_data = std::getenv("APPDATA");
+               app_data != nullptr && *app_data != '\0') {
+        base = app_data;
+    } else {
+        base = std::filesystem::current_path();
+    }
+#elif defined(__APPLE__)
+    if (const char *home = std::getenv("HOME"); home != nullptr && *home != '\0') {
+        base = std::filesystem::path(home) / "Library" / "Application Support";
+    } else {
+        base = std::filesystem::current_path();
+    }
+#else
+    if (const char *xdg = std::getenv("XDG_DATA_HOME"); xdg != nullptr && *xdg != '\0') {
+        base = xdg;
+    } else if (const char *home = std::getenv("HOME"); home != nullptr && *home != '\0') {
+        base = std::filesystem::path(home) / ".local" / "share";
+    } else {
+        base = std::filesystem::current_path();
+    }
+#endif
+
+    return base / "INF112" / "Na Escuta" / "na_escuta.sqlite3";
+}
+
 // Lê uma linha inteira do terminal (evita problemas de '\n' sobrando no buffer)
-std::string ler_linha(const std::string &prompt) {
+static std::string ler_linha(const std::string &prompt) {
     std::cout << prompt;
     std::string linha;
     if (!std::getline(std::cin, linha)) {
@@ -38,7 +71,7 @@ std::string ler_linha(const std::string &prompt) {
 }
 
 // Lê um número inteiro dentro de um intervalo fechado [min_op, max_op]
-int ler_opcao(const std::string &prompt, int min_op, int max_op) {
+static int ler_opcao(const std::string &prompt, int min_op, int max_op) {
     while (true) {
         std::string texto = ler_linha(prompt);
         try {
@@ -55,7 +88,7 @@ int ler_opcao(const std::string &prompt, int min_op, int max_op) {
 }
 
 // Lê um número decimal (aceita tanto ponto quanto vírgula como separador)
-double ler_double(const std::string &prompt) {
+static double ler_double(const std::string &prompt) {
     while (true) {
         std::string texto = ler_linha(prompt);
         std::replace(texto.begin(), texto.end(), ',', '.');
@@ -72,7 +105,7 @@ double ler_double(const std::string &prompt) {
 }
 
 // Lê um número decimal opcional (pressionar Enter deixa como não informado)
-double ler_double_opcional(const std::string &prompt, bool &informado) {
+static double ler_double_opcional(const std::string &prompt, bool &informado) {
     while (true) {
         std::string texto = ler_linha(prompt);
         if (texto.empty()) {
@@ -94,7 +127,7 @@ double ler_double_opcional(const std::string &prompt, bool &informado) {
 }
 
 // Lê resposta booleana (s/n)
-bool ler_sim_nao(const std::string &prompt) {
+static bool ler_sim_nao(const std::string &prompt) {
     while (true) {
         std::string resp = ler_linha(prompt);
         for (char &c : resp) {
@@ -111,7 +144,7 @@ bool ler_sim_nao(const std::string &prompt) {
 }
 
 // Exibe os filtros atualmente enfileirados na cadeia
-void exibir_cadeia(const CadeiaFiltros &cadeia) {
+static void exibir_cadeia(const CadeiaFiltros &cadeia) {
     uint32_t qtd = cadeia.get_quantidade();
     std::cout << "\n--- Cadeia de Filtros Atual (" << qtd << ") ---" << std::endl;
     if (qtd == 0) {
@@ -126,7 +159,7 @@ void exibir_cadeia(const CadeiaFiltros &cadeia) {
 }
 
 // Guia o usuário na escolha de um filtro e na digitação dos seus parâmetros
-std::unique_ptr<FiltroAudio> escolher_filtro_interativo() {
+static std::unique_ptr<FiltroAudio> escolher_filtro_interativo() {
     std::cout << "\nEscolha o filtro para adicionar:\n"
               << "  1. Volume (multiplicador de ganho)\n"
               << "  2. Distorcao (drive, limite, reducao)\n"
@@ -197,17 +230,6 @@ std::unique_ptr<FiltroAudio> escolher_filtro_interativo() {
                 double p[] = {alvo, ganho_max};
                 return FabricaFiltros::criar("Normalizador", p, 2);
             }
-            case 9: {
-                double inicio = ler_double("Inicio do corte em ms (ex: 500): ");
-                bool tem_fim = false;
-                double fim = ler_double_opcional("Fim do corte em ms (Enter para ir ate o fim): ", tem_fim);
-                if (tem_fim) {
-                    double p[] = {inicio, fim};
-                    return FabricaFiltros::criar("Cortador", p, 2);
-                }
-                double p[] = {inicio};
-                return FabricaFiltros::criar("Cortador", p, 1);
-            }
             default:
                 return nullptr;
         }
@@ -217,8 +239,67 @@ std::unique_ptr<FiltroAudio> escolher_filtro_interativo() {
     }
 }
 
+// Configura ou remove o recorte de trecho (aplicado antes da cadeia, fora dos presets)
+static void configurar_recorte(bool &usar_corte,
+                               double &corte_inicio,
+                               bool &corte_tem_fim,
+                               double &corte_fim) {
+    if (usar_corte) {
+        std::cout << "\nRecorte atual: inicio = " << corte_inicio << " ms";
+        if (corte_tem_fim) {
+            std::cout << ", fim = " << corte_fim << " ms";
+        } else {
+            std::cout << ", ate o fim";
+        }
+        std::cout << "\n  1. Alterar recorte\n"
+                  << "  2. Remover recorte\n"
+                  << "  0. Voltar\n";
+
+        int op = ler_opcao("Opcao: ", 0, 2);
+        if (op == 0) {
+            return;
+        }
+        if (op == 2) {
+            usar_corte = false;
+            corte_inicio = 0.0;
+            corte_tem_fim = false;
+            corte_fim = 0.0;
+            std::cout << "Recorte removido." << std::endl;
+            return;
+        }
+    }
+
+    double inicio = ler_double("Inicio do corte em ms (ex: 500): ");
+    bool tem_fim = false;
+    double fim = ler_double_opcional("Fim do corte em ms (Enter para ir ate o fim): ", tem_fim);
+
+    try {
+        std::unique_ptr<FiltroAudio> validacao;
+        if (tem_fim) {
+            double p[] = {inicio, fim};
+            validacao = FabricaFiltros::criar("Cortador", p, 2);
+        } else {
+            double p[] = {inicio};
+            validacao = FabricaFiltros::criar("Cortador", p, 1);
+        }
+        if (!validacao) {
+            std::cout << "Nao foi possivel configurar o recorte." << std::endl;
+            return;
+        }
+
+        usar_corte = true;
+        corte_inicio = inicio;
+        corte_tem_fim = tem_fim;
+        corte_fim = fim;
+        std::cout << "Recorte configurado (sera aplicado antes da cadeia e nao entra nos presets)."
+                  << std::endl;
+    } catch (const std::exception &e) {
+        std::cout << "Recorte invalido: " << e.what() << std::endl;
+    }
+}
+
 // Fluxo inicial de login, cadasdtro no SQLite ou entrada como visitante
-void configurar_sessao(std::unique_ptr<GerenciadorBancoDados> &banco,
+static void configurar_sessao(std::unique_ptr<GerenciadorBancoDados> &banco,
                        bool &logado,
                        int64_t &id_usuario,
                        std::string &nome_usuario) {
@@ -273,7 +354,7 @@ void configurar_sessao(std::unique_ptr<GerenciadorBancoDados> &banco,
 }
 
 
-void executar_modo_interativo() {
+static void executar_modo_interativo() {
     std::cout << "----------------------------------------\n"
               << " *** PROCESSADOR DE AUDIO WAV (CLI) *** \n"
               << "----------------------------------------\n";
@@ -502,7 +583,12 @@ void executar_modo_interativo() {
     }
 }
 
-} // fim namespace
+static void exibir_uso(const char *programa) {
+    std::cerr << "Uso:\n"
+              << "  " << programa << "                           (modo interativo)\n"
+              << "  " << programa << " --headless <script.txt>   (processamento em lote)\n"
+              << "  " << programa << " <entrada.wav> [saida.wav] (processamento direto)\n";
+}
 
 int main(int argc, char *argv[]) {
     // 1. Modo headless via script
