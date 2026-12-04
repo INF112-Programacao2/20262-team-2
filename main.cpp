@@ -125,6 +125,98 @@ void exibir_cadeia(const CadeiaFiltros &cadeia) {
     }
 }
 
+// Guia o usuário na escolha de um filtro e na digitação dos seus parâmetros
+std::unique_ptr<FiltroAudio> escolher_filtro_interativo() {
+    std::cout << "\nEscolha o filtro para adicionar:\n"
+              << "  1. Volume (multiplicador de ganho)\n"
+              << "  2. Distorcao (drive, limite, reducao)\n"
+              << "  3. Limpa Ruido (passa-faixa: corte grave e agudo em Hz)\n"
+              << "  4. Realce de Frequencia (frequencia central, ganho dB, largura opcional)\n"
+              << "  5. Eco (atraso em ms e fator de repeticao)\n"
+              << "  6. Estereo para Mono\n"
+              << "  7. Ganho por Canal (ganho esquerdo dB e direito dB)\n"
+              << "  8. Normalizador de Volume (alvo e ganho maximo dB)\n"
+              << "  9. Cortador (inicio em ms e fim opcional em ms)\n"
+              << "  0. Voltar\n";
+
+    int opcao = ler_opcao("Opcao: ", 0, 9);
+    if (opcao == 0) {
+        return nullptr;
+    }
+
+    try {
+        switch (opcao) {
+            case 1: {
+                double mult = ler_double("Multiplicador de volume (ex: 1.5): ");
+                double p[] = {mult};
+                return FabricaFiltros::criar("Volume", p, 1);
+            }
+            case 2: {
+                double drive = ler_double("Drive (ex: 15.0): ");
+                double limite = ler_double("Limite (ex: 0.25): ");
+                double reducao = ler_double("Reducao (ex: 0.5): ");
+                double p[] = {drive, limite, reducao};
+                return FabricaFiltros::criar("Distorcao", p, 3);
+            }
+            case 3: {
+                double grave = ler_double("Corte grave em Hz (ex: 80): ");
+                double agudo = ler_double("Corte agudo em Hz (ex: 8000): ");
+                double p[] = {grave, agudo};
+                return FabricaFiltros::criar("LimpaRuido", p, 2);
+            }
+            case 4: {
+                double freq = ler_double("Frequencia central em Hz (ex: 2500): ");
+                double ganho = ler_double("Ganho em dB (ex: 6.0): ");
+                bool tem_largura = false;
+                double largura = ler_double_opcional("Largura de faixa (Enter para padrao): ", tem_largura);
+                if (tem_largura) {
+                    double p[] = {freq, ganho, largura};
+                    return FabricaFiltros::criar("RealceFrequencia", p, 3);
+                }
+                double p[] = {freq, ganho};
+                return FabricaFiltros::criar("RealceFrequencia", p, 2);
+            }
+            case 5: {
+                double atraso = ler_double("Atraso em ms (ex: 400): ");
+                double repeticao = ler_double("Repeticao (0.0 a < 1.0, ex: 0.5): ");
+                double p[] = {atraso, repeticao};
+                return FabricaFiltros::criar("Eco", p, 2);
+            }
+            case 6: {
+                return FabricaFiltros::criar("EstereoMono", nullptr, 0);
+            }
+            case 7: {
+                double esq = ler_double("Ganho canal esquerdo em dB (ex: 3.0): ");
+                double dir = ler_double("Ganho canal direito em dB (ex: -3.0): ");
+                double p[] = {esq, dir};
+                return FabricaFiltros::criar("GanhoCanal", p, 2);
+            }
+            case 8: {
+                double alvo = ler_double("Nivel alvo (0.0 a 1.0, ex: 0.9): ");
+                double ganho_max = ler_double("Ganho maximo em dB (ex: 12.0): ");
+                double p[] = {alvo, ganho_max};
+                return FabricaFiltros::criar("Normalizador", p, 2);
+            }
+            case 9: {
+                double inicio = ler_double("Inicio do corte em ms (ex: 500): ");
+                bool tem_fim = false;
+                double fim = ler_double_opcional("Fim do corte em ms (Enter para ir ate o fim): ", tem_fim);
+                if (tem_fim) {
+                    double p[] = {inicio, fim};
+                    return FabricaFiltros::criar("Cortador", p, 2);
+                }
+                double p[] = {inicio};
+                return FabricaFiltros::criar("Cortador", p, 1);
+            }
+            default:
+                return nullptr;
+        }
+    } catch (const std::exception &e) {
+        std::cout << "Erro ao configurar filtro: " << e.what() << std::endl;
+        return nullptr;
+    }
+}
+
 
 
 int main(int argc, char *argv[]) {
