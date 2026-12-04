@@ -2,6 +2,7 @@
 #define MODO_HEADLESS_HPP
 
 #include <cstdint>
+#include <filesystem>
 #include <memory>
 #include <string>
 #include <vector>
@@ -17,6 +18,9 @@
 class ModoHeadless {
 public:
     explicit ModoHeadless(const std::string &caminho_script);
+
+    // Retorna o mesmo caminho de banco SQLite utilizado pela GUI (QStandardPaths::AppDataLocation)
+    static std::filesystem::path obter_caminho_banco_padrao();
 
     // Lê e executa todas as linhas do script em sequência.
     // Retorna true se nenhuma falha ocorreu durante a execução.
@@ -39,6 +43,9 @@ private:
     bool usuario_autenticado;
     int64_t id_usuario_atual;
 
+    // Garante que existe uma conexão aberta; se não houver, conecta ao banco padrão
+    bool garantir_banco_aberto(int num_linha);
+    
     // Interpreta e executa um único comando do script; retorna false em caso de erro
     bool interpretar_linha(const std::string &linha, int num_linha);
 
