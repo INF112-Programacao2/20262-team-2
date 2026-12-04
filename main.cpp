@@ -12,16 +12,13 @@
 #include <stdexcept>
 #include <vector>
 
-
 #include "cadeia_filtros.hpp"
 #include "fabrica_filtros.hpp"
 #include "gerenciador_arquivo_WAV.hpp"
 #include "gerenciador_banco_dados.hpp"
 #include "modo_headless.hpp"
 
-
-namespace {
-
+namespace{
 // Lê uma linha inteira do terminal (evita problemas de '\n' sobrando no buffer)
 std::string ler_linha(const std::string &prompt) {
     std::cout << prompt;
@@ -54,6 +51,62 @@ int ler_opcao(const std::string &prompt, int min_op, int max_op) {
         }
         std::cout << "Opcao invalida. Digite um numero entre "
                   << min_op << " e " << max_op << "." << std::endl;
+    }
+}
+
+// Lê um número decimal (aceita tanto ponto quanto vírgula como separador)
+double ler_double(const std::string &prompt) {
+    while (true) {
+        std::string texto = ler_linha(prompt);
+        std::replace(texto.begin(), texto.end(), ',', '.');
+        try {
+            size_t pos = 0;
+            double valor = std::stod(texto, &pos);
+            if (pos == texto.size()) {
+                return valor;
+            }
+        } catch (...) {
+        }
+        std::cout << "Valor invalido. Digite um numero valido." << std::endl;
+    }
+}
+
+// Lê um número decimal opcional (pressionar Enter deixa como não informado)
+double ler_double_opcional(const std::string &prompt, bool &informado) {
+    while (true) {
+        std::string texto = ler_linha(prompt);
+        if (texto.empty()) {
+            informado = false;
+            return 0.0;
+        }
+        std::replace(texto.begin(), texto.end(), ',', '.');
+        try {
+            size_t pos = 0;
+            double valor = std::stod(texto, &pos);
+            if (pos == texto.size()) {
+                informado = true;
+                return valor;
+            }
+        } catch (...) {
+        }
+        std::cout << "Valor invalido. Digite um numero ou pressione Enter para pular." << std::endl;
+    }
+}
+
+// Lê resposta booleana (s/n)
+bool ler_sim_nao(const std::string &prompt) {
+    while (true) {
+        std::string resp = ler_linha(prompt);
+        for (char &c : resp) {
+            c = static_cast<char>(std::tolower(static_cast<unsigned char>(c)));
+        }
+        if (resp == "s" || resp == "sim") {
+            return true;
+        }
+        if (resp == "n" || resp == "nao" || resp == "não") {
+            return false;
+        }
+        std::cout << "Responda com 's' (sim) ou 'n' (nao)." << std::endl;
     }
 }
 
