@@ -47,4 +47,4 @@ Thumbs.db
 # ==========================================
 # Áudios gerados pelo programa (saídas dos testes)
 # ==========================================
-data/saida/
+data/saida/build-gui/
