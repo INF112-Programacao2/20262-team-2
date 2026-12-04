@@ -110,6 +110,20 @@ bool ler_sim_nao(const std::string &prompt) {
     }
 }
 
+// Exibe os filtros atualmente enfileirados na cadeia
+void exibir_cadeia(const CadeiaFiltros &cadeia) {
+    uint32_t qtd = cadeia.get_quantidade();
+    std::cout << "\n--- Cadeia de Filtros Atual (" << qtd << ") ---" << std::endl;
+    if (qtd == 0) {
+        std::cout << "  (nenhum filtro adicionado)" << std::endl;
+        return;
+    }
+    for (uint32_t i = 0; i < qtd; ++i) {
+        FiltroAudio *f = cadeia.get_filtro(i);
+        std::cout << "  " << (i + 1) << ". " << f->get_tipo()
+                  << " (" << f->get_parametros() << ")" << std::endl;
+    }
+}
 
 
 
