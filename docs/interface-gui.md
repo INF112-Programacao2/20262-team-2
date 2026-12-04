@@ -10,7 +10,7 @@ A interface em `gui/` **está integrada ao núcleo** de leitura/escrita WAV, ao 
 
 Na validação em Windows, a equipe compilou a GUI e confirmou abertura, autenticação, salvamento e recuperação de presets após reiniciar. Esses testes **não substituem** compilação do zero a partir de um ZIP em outro computador, nem testes de Linux e de todos os cenários excepcionais.
 
-A GUI e o executável de console são entradas diferentes do projeto: `gui/main.cpp` inicia `QApplication`; `main.cpp` na raiz executa o programa de terminal. A documentação da GUI **não atesta** a existência de um interpretador de scripts headless: esse requisito deve ser conferido no executável de terminal separadamente.
+A GUI e o executável de console usam pontos de entrada diferentes: `gui/main.cpp` inicia `QApplication`; `main.cpp` oferece o terminal e o modo headless (`--headless`). Veja o [README principal](../README.md#-como-compilar-e-executar) para compilar e executar.
 
 ## 2. Componentes e responsabilidades
 

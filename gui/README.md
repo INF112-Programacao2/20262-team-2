@@ -56,64 +56,27 @@ Os controles e chamadas das novas integrações são de responsabilidade da GUI.
 
 A interface utiliza os contratos públicos de `DadosAudio`, `GerenciadorArquivoWav` e `CadeiaFiltros`, mas não implementa as regras de leitura e escrita WAV nem os algoritmos de processamento digital.
 
-## Dependências e ferramentas
+## Dependências e execução
 
-- **Qt 6 Widgets**, instalado com um compilador compatível (no Windows testado: Qt 6.12.0 / MinGW 13.1).
-- **Qt 6 Multimedia** para reprodução de áudio. Se indisponível, a compilação pode ocorrer sem reprodução, conforme a configuração do CMake.
-- **SQLite3 de desenvolvimento**, com `sqlite3.h` e biblioteca compatível com o compilador; a DLL também deve estar acessível em tempo de execução no Windows.
-- **CMake** (mínimo indicado no `CMakeLists.txt`: 3.16) e **Ninja**.
-- Compilador **C++17** e terminal para executar os comandos.
+A GUI exige **Qt 6 Widgets**, **SQLite3**, compilador C++17 e **CMake/Ninja**. **Qt Multimedia** é opcional para reprodução. Os scripts verificam as dependências e solicitam autorização quando é necessário instalá-las.
 
-> **Importante para a apresentação:** baixar o ZIP da `main` fornece o **código-fonte**, não instala o Qt, o SQLite3, o compilador, o CMake ou o Ninja. Essas ferramentas precisam estar previamente instaladas na máquina do professor, ou o ambiente deve ser combinado com antecedência. O `Makefile` da raiz constrói o **programa de terminal**; os comandos abaixo constroem a **GUI Qt**.
+### Windows
+1. Baixe o ZIP da branch `main` e extraia em qualquer pasta.
+2. Na pasta extraída, dê dois cliques em **`executar-windows.cmd`**.
+3. Autorize a instalação de ferramentas ausentes e escolha **1 (interface gráfica)**.
 
-### Windows — a partir da pasta ZIP baixada em Downloads
+O inicializador utiliza **MSYS2 UCRT64**. Não é necessário instalar o Qt em um caminho fixo nem abrir o Git Bash para executar o projeto.
 
-Siga o roteiro completo de instalação e execução em [**README principal → Como compilar e executar**](../README.md#-como-compilar-e-executar). O primeiro comando no Git Bash é:
-
-```bash
-cd "$HOME/Downloads/20262-team-2-main"
-ls Makefile gui/CMakeLists.txt
-```
-
-A pasta que você precisa abrir é aquela **extraída do ZIP**, contendo `Makefile` e `gui/`. Não é necessário criar/mover o repositório para `C:/dev`; os comandos do README principal criam separadamente uma pasta de temporários/build quando necessário. Ajuste os caminhos das instalações Qt/MinGW/SQLite3, conforme a máquina, antes de compilar.
-
-**Resultado já testado no Windows do desenvolvimento:** compilação da GUI e operações manuais de cadastro/login e presets. **Pendente:** validação completa em uma instalação nova de outro computador.
-
-### Verificar somente a compilação da interface
-
-O alvo `gui_verificacao` permite compilar
-os arquivos da GUI separadamente, com o compilador e as bibliotecas Qt6
-configurados pelo CMake:
+### Linux
+Na pasta extraída, execute:
 
 ```bash
-cmake --build build-gui --target gui_verificacao -- -k 0
+bash executar.sh --gui
 ```
 
-Esse alvo verifica `main.cpp`, `interfacegrafica.cpp`, `ponte_filtros.cpp` e a
-geração Qt MOC. **Não compila `src/`, não vincula o programa e não executa
-testes de processamento ou exportação**. Um resultado sem erros confirma
-somente a compilação isolada das unidades da GUI, não o funcionamento final.
+A GUI exige uma sessão gráfica; a execução em uma instalação Linux limpa ainda precisa ser validada.
 
-Para compilar e executar o programa completo, utilize o alvo normal **depois de configurar as dependências e o `PATH` conforme a seção Windows/Linux**:
-
-```bash
-cmake --build build-gui --target gui
-./build-gui/gui.exe  # Windows (Git Bash)
-# ./build-gui/gui    # Linux
-```
-
-### Linux — após extrair o ZIP
-
-Consulte as dependências e comandos para **Ubuntu/Debian, Fedora e Arch Linux** no [README principal](../README.md#-como-compilar-e-executar). Depois de instalar os pacotes de desenvolvimento Qt6/SQLite3 e entrar na pasta do projeto:
-
-```bash
-cd "$HOME/Downloads/20262-team-2-main"
-cmake -S gui -B build-gui -G Ninja
-cmake --build build-gui --target gui --parallel 2
-./build-gui/gui
-```
-
-A GUI exige uma sessão gráfica. **A compilação/execução da GUI em Linux permanece pendente de validação**, mesmo com o console Linux já validado.
+O **Makefile** compila o terminal/headless, enquanto o **CMake** compila a GUI por meio do script. O ZIP contém código-fonte, não um executável pronto. Consulte também o [README principal](../README.md#-como-compilar-e-executar).
 
 ## Como validar
 
