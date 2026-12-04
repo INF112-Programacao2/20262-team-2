@@ -273,6 +273,236 @@ void configurar_sessao(std::unique_ptr<GerenciadorBancoDados> &banco,
 }
 
 
+void executar_modo_interativo() {
+    std::cout << "----------------------------------------\n"
+              << " *** PROCESSADOR DE AUDIO WAV (CLI) *** \n"
+              << "----------------------------------------\n";
+
+    std::unique_ptr<GerenciadorBancoDados> banco;
+    bool logado = false;
+    int64_t id_usuario = 0;
+    std::string nome_usuario;
+
+    configurar_sessao(banco, logado, id_usuario, nome_usuario);
+
+    std::unique_ptr<DadosAudio> audio;
+    std::string caminho_entrada;
+    CadeiaFiltros cadeia;
+
+    while (true) {
+        std::cout << "\n========================================\n"
+                  << "Sessao: " << nome_usuario
+                  << " | Audio: " << (audio ? caminho_entrada : "(nenhum carregado)")
+                  << " | Filtros na fila: " << cadeia.get_quantidade() << "\n"
+                  << "----------------------------------------\n"
+                  << "  1. Carregar arquivo WAV de entrada\n"
+                  << "  2. Adicionar filtro (encadear)\n"
+                  << "  3. Ver cadeia de filtros atual\n"
+                  << "  4. Limpar cadeia de filtros\n"
+                  << "  5. Aplicar filtros e exportar WAV de saida\n";
+
+        if (logado) {
+            std::cout << "  6. Salvar cadeia atual como preset\n"
+                      << "  7. Carregar preset salvo\n"
+                      << "  8. Excluir preset salvo\n";
+        }
+        std::cout << "  0. Sair\n";
+
+        int max_opcao = logado ? 8 : 5;
+        int op = ler_opcao("Escolha uma acao: ", 0, max_opcao);
+
+        if (op == 0) {
+            std::cout << "Encerrando processador de audio." << std::endl;
+            break;
+        }
+
+        // 1. Carregar WAV
+        if (op == 1) {
+            std::string caminho = ler_linha("Caminho do arquivo WAV de entrada (ex: data/entrada.wav): ");
+            try {
+                audio = GerenciadorArquivoWav::carregar(caminho);
+                caminho_entrada = caminho;
+                double duracao_s = 0.0;
+                if (audio->get_num_canais() > 0 && audio->get_sample_rate() > 0) {
+                    uint64_t frames = audio->get_num_amostras() / audio->get_num_canais();
+                    duracao_s = static_cast<double>(frames) / static_cast<double>(audio->get_sample_rate());
+                }
+                std::cout << "Audio carregado com sucesso!\n"
+                          << "  Canais: " << audio->get_num_canais()
+                          << " | Taxa: " << audio->get_sample_rate() << " Hz"
+                          << " | Amostras: " << audio->get_num_amostras()
+                          << " | Duracao: " << duracao_s << " s" << std::endl;
+            } catch (const std::exception &e) {
+                std::cout << "Falha ao carregar WAV: " << e.what() << std::endl;
+            }
+        }
+
+        // 2. Adicionar / encadear filtros
+        else if (op == 2) {
+            do {
+                std::unique_ptr<FiltroAudio> filtro = escolher_filtro_interativo();
+                if (filtro != nullptr) {
+                    std::string tipo = filtro->get_tipo();
+                    if (cadeia.adicionar_filtro(std::move(filtro))) {
+                        std::cout << "Filtro '" << tipo << "' adicionado a cadeia." << std::endl;
+                    } else {
+                        std::cout << "Nao foi possivel adicionar o filtro na cadeia." << std::endl;
+                    }
+                }
+                exibir_cadeia(cadeia);
+            } while (ler_sim_nao("Deseja encadear mais um filtro? (s/n): "));
+        }
+
+        // 3. Ver cadeia atual
+        else if (op == 3) {
+            exibir_cadeia(cadeia);
+        }
+
+        // 4. Limpar cadeia
+        else if (op == 4) {
+            cadeia.limpar();
+            std::cout << "Cadeia de filtros esvaziada." << std::endl;
+        }
+
+        // 5. Processar e exportar
+        else if (op == 5) {
+            if (audio == nullptr) {
+                std::cout << "Carregue um arquivo WAV de entrada primeiro (opcao 1)." << std::endl;
+                continue;
+            }
+            if (cadeia.get_quantidade() == 0) {
+                if (!ler_sim_nao("Nenhum filtro na cadeia. Deseja exportar uma copia sem alteracoes? (s/n): ")) {
+                    continue;
+                }
+            }
+
+            std::string saida = ler_linha("Caminho do arquivo WAV de saida (ex: data/saida/resultado.wav): ");
+            if (saida.empty()) {
+                std::cout << "Caminho de saida vazio. Exportacao cancelada." << std::endl;
+                continue;
+            }
+
+            bool sobrescrever = false;
+            if (std::filesystem::exists(saida)) {
+                sobrescrever = ler_sim_nao("O arquivo '" + saida + "' ja existe. Deseja sobrescrever? (s/n): ");
+                if (!sobrescrever) {
+                    std::cout << "Exportacao cancelada para nao sobrescrever o arquivo." << std::endl;
+                    continue;
+                }
+            }
+
+            try {
+                std::filesystem::path pasta = std::filesystem::path(saida).parent_path();
+                if (!pasta.empty()) {
+                    std::filesystem::create_directories(pasta);
+                }
+
+                cadeia.processar(*audio);
+                GerenciadorArquivoWav::exportar(saida, *audio, sobrescrever);
+                std::cout << "Arquivo exportado com sucesso para: " << saida << std::endl;
+
+                if (ler_sim_nao("Deseja limpar a cadeia de filtros agora? (s/n): ")) {
+                    cadeia.limpar();
+                }
+            } catch (const std::exception &e) {
+                std::cout << "Erro durante o processamento/exportacao: " << e.what() << std::endl;
+            }
+        }
+
+        // 6. Salvar preset (apenas se tiver logado)
+        else if (op == 6 && logado) {
+            if (cadeia.get_quantidade() == 0) {
+                std::cout << "A cadeia esta vazia. Adicione pelo menos um filtro antes de salvar." << std::endl;
+                continue;
+            }
+            std::string nome_preset = ler_linha("Nome do preset para salvar: ");
+            try {
+                banco->salvar_preset(id_usuario, nome_preset, cadeia);
+                std::cout << "Preset '" << nome_preset << "' salvo com sucesso!" << std::endl;
+            } catch (const std::exception &e) {
+                std::cout << "Erro ao salvar preset: " << e.what() << std::endl;
+            }
+        }
+
+        // 7. Carregar preset (apenas se tiver logado)
+        else if (op == 7 && logado) {
+            try {
+                uint32_t qtd_presets = 0;
+                std::unique_ptr<std::string[]> lista = banco->listar_presets(id_usuario, qtd_presets);
+                if (qtd_presets == 0) {
+                    std::cout << "Voce ainda nao possui presets salvos." << std::endl;
+                    continue;
+                }
+
+                std::cout << "\nPresets disponiveis:\n";
+                for (uint32_t i = 0; i < qtd_presets; ++i) {
+                    std::cout << "  " << (i + 1) << ". " << lista[i] << "\n";
+                }
+                std::cout << "  0. Cancelar\n";
+
+                int escolha = ler_opcao("Escolha o preset: ", 0, static_cast<int>(qtd_presets));
+                if (escolha == 0) {
+                    continue;
+                }
+
+                std::string nome_escolhido = lista[escolha - 1];
+                std::unique_ptr<CadeiaFiltros> preset = banco->carregar_preset(id_usuario, nome_escolhido);
+
+                // Reconstrói os filtros pela fábrica antes de substituir a cadeia atual
+                std::vector<std::unique_ptr<FiltroAudio>> novos_filtros;
+                uint32_t qtd_filtros = preset->get_quantidade();
+                for (uint32_t i = 0; i < qtd_filtros; ++i) {
+                    FiltroAudio *f = preset->get_filtro(i);
+                    novos_filtros.push_back(FabricaFiltros::criar(f->get_tipo(), f->get_parametros()));
+                }
+
+                cadeia.limpar();
+                for (auto &f : novos_filtros) {
+                    cadeia.adicionar_filtro(std::move(f));
+                }
+
+                std::cout << "Preset '" << nome_escolhido << "' carregado!" << std::endl;
+                exibir_cadeia(cadeia);
+            } catch (const std::exception &e) {
+                std::cout << "Erro ao carregar preset: " << e.what() << std::endl;
+            }
+        }
+
+        // 8. Excluir presert (apenas se tiver logado)
+        else if (op == 8 && logado) {
+            try {
+                uint32_t qtd_presets = 0;
+                std::unique_ptr<std::string[]> lista = banco->listar_presets(id_usuario, qtd_presets);
+                if (qtd_presets == 0) {
+                    std::cout << "Voce ainda nao possui presets salvos." << std::endl;
+                    continue;
+                }
+
+                std::cout << "\nPresets disponiveis para excluir:\n";
+                for (uint32_t i = 0; i < qtd_presets; ++i) {
+                    std::cout << "  " << (i + 1) << ". " << lista[i] << "\n";
+                }
+                std::cout << "  0. Cancelar\n";
+
+                int escolha = ler_opcao("Escolha o preset: ", 0, static_cast<int>(qtd_presets));
+                if (escolha == 0) {
+                    continue;
+                }
+
+                std::string nome_escolhido = lista[escolha - 1];
+                if (ler_sim_nao("Tem certeza que deseja excluir '" + nome_escolhido + "'? (s/n): ")) {
+                    if (banco->excluir_preset(id_usuario, nome_escolhido)) {
+                        std::cout << "Preset excluido." << std::endl;
+                    }
+                }
+            } catch (const std::exception &e) {
+                std::cout << "Erro ao excluir preset: " << e.what() << std::endl;
+            }
+        }
+    }
+}
+
+} // fim namespace
 
 int main(int argc, char *argv[]) {
     if (argc >= 2 && std::string(argv[1]) == "--headless") {
