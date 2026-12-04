@@ -17,6 +17,9 @@
 #include <sstream>
 #include <stdexcept>
 #include <utility>
+#include <filesystem>
+#include <cstdlib>
+
 
 // Lê o restante da linha após o comando, ignorando espaços iniciais e removendo
 // espaços ou quebras de linha (\r, \n) no final. Preserva espaços internos (útil
@@ -31,12 +34,68 @@ static std::string ler_resto_linha(std::istringstream &iss) {
     return texto;
 }
 
+//função que encontra o mesmo banco usado no modo no terminal e na interface grafica -> padronizar mantem os dados salvos em todos os modos de uso
+std::filesystem::path ModoHeadless::obter_caminho_banco_padrao() {
+    std::filesystem::path base;
+
+#ifdef _WIN32
+    if (const char *local_app_data = std::getenv("LOCALAPPDATA");
+        local_app_data != nullptr && *local_app_data != '\0') {
+        base = local_app_data;
+    } else if (const char *app_data = std::getenv("APPDATA");
+               app_data != nullptr && *app_data != '\0') {
+        base = app_data;
+    } else {
+        base = std::filesystem::current_path();
+    }
+#elif defined(__APPLE__)
+    if (const char *home = std::getenv("HOME"); home != nullptr && *home != '\0') {
+        base = std::filesystem::path(home) / "Library" / "Application Support";
+    } else {
+        base = std::filesystem::current_path();
+    }
+#else
+    if (const char *xdg = std::getenv("XDG_DATA_HOME"); xdg != nullptr && *xdg != '\0') {
+        base = xdg;
+    } else if (const char *home = std::getenv("HOME"); home != nullptr && *home != '\0') {
+        base = std::filesystem::path(home) / ".local" / "share";
+    } else {
+        base = std::filesystem::current_path();
+    }
+#endif
+
+    return base / "INF112" / "Na Escuta" / "na_escuta.sqlite3";
+}
+
 ModoHeadless::ModoHeadless(const std::string &caminho_script)
     : caminho_script(caminho_script),
       sucessos(0),
       falhas(0),
       usuario_autenticado(false),
       id_usuario_atual(0) {
+}
+
+bool ModoHeadless::garantir_banco_aberto(int num_linha) {
+    if (banco != nullptr) {
+        return true;
+    }
+
+    try {
+        std::filesystem::path caminho = obter_caminho_banco_padrao();
+        if (!caminho.parent_path().empty()) {
+            std::filesystem::create_directories(caminho.parent_path());
+        }
+        banco = std::make_unique<GerenciadorBancoDados>(caminho.string());
+        std::cout << "Banco de dados padrao conectado: " << caminho.string() << std::endl;
+        return true;
+    } catch (const std::exception &e) {
+        std::cerr << "Erro na linha " << num_linha << ": " << e.what() << std::endl;
+        banco.reset();
+        usuario_autenticado = false;
+        id_usuario_atual = 0;
+        falhas++;
+        return false;
+    }
 }
 
 bool ModoHeadless::executar() {
@@ -80,7 +139,18 @@ bool ModoHeadless::interpretar_linha(const std::string &linha, int num_linha) {
             return false;
         }
 
-        try {
+       try {
+            if (caminho_banco == "padrao" || caminho_banco == "padrão") {
+                caminho_banco = obter_caminho_banco_padrao().string();
+            }
+
+            if (caminho_banco != ":memory:") {
+                std::filesystem::path pasta = std::filesystem::path(caminho_banco).parent_path();
+                if (!pasta.empty()) {
+                    std::filesystem::create_directories(pasta);
+                }
+            }
+
             banco = std::make_unique<GerenciadorBancoDados>(caminho_banco);
             // Ao trocar de banco, encerra qualquer sessão anterior
             usuario_autenticado = false;
@@ -107,10 +177,7 @@ bool ModoHeadless::interpretar_linha(const std::string &linha, int num_linha) {
             return false;
         }
 
-        if (banco == nullptr) {
-            std::cerr << "Erro na linha " << num_linha
-                      << ": nenhum banco de dados foi aberto antes de cadastrar usuario." << std::endl;
-            falhas++;
+        if (!garantir_banco_aberto(num_linha)) {
             return false;
         }
 
@@ -136,10 +203,7 @@ bool ModoHeadless::interpretar_linha(const std::string &linha, int num_linha) {
             return false;
         }
 
-        if (banco == nullptr) {
-            std::cerr << "Erro na linha " << num_linha
-                      << ": nenhum banco de dados foi aberto antes do login." << std::endl;
-            falhas++;
+        if (!garantir_banco_aberto(num_linha)) {
             return false;
         }
 
