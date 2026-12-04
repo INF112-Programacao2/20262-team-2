@@ -18,38 +18,6 @@
 #include "gerenciador_banco_dados.hpp"
 #include "modo_headless.hpp"
 
-// Retorna o mesmo caminho de banco SQLite utilizado pela GUI (QStandardPaths::AppDataLocation)
-static std::filesystem::path obter_caminho_banco() {
-    std::filesystem::path base;
-
-#ifdef _WIN32
-    if (const char *local_app_data = std::getenv("LOCALAPPDATA");
-        local_app_data != nullptr && *local_app_data != '\0') {
-        base = local_app_data;
-    } else if (const char *app_data = std::getenv("APPDATA");
-               app_data != nullptr && *app_data != '\0') {
-        base = app_data;
-    } else {
-        base = std::filesystem::current_path();
-    }
-#elif defined(__APPLE__)
-    if (const char *home = std::getenv("HOME"); home != nullptr && *home != '\0') {
-        base = std::filesystem::path(home) / "Library" / "Application Support";
-    } else {
-        base = std::filesystem::current_path();
-    }
-#else
-    if (const char *xdg = std::getenv("XDG_DATA_HOME"); xdg != nullptr && *xdg != '\0') {
-        base = xdg;
-    } else if (const char *home = std::getenv("HOME"); home != nullptr && *home != '\0') {
-        base = std::filesystem::path(home) / ".local" / "share";
-    } else {
-        base = std::filesystem::current_path();
-    }
-#endif
-
-    return base / "INF112" / "Na Escuta" / "na_escuta.sqlite3";
-}
 
 // Lê uma linha inteira do terminal (evita problemas de '\n' sobrando no buffer)
 static std::string ler_linha(const std::string &prompt) {
@@ -296,7 +264,7 @@ static void configurar_recorte(bool &usar_corte,
     }
 }
 
-// Fluxo inicial de login, cadasdtro no SQLite ou entrada como visitante
+// Fluxo inicial de login, cadastro no SQLite ou entrada como visitante
 static void configurar_sessao(std::unique_ptr<GerenciadorBancoDados> &banco,
                        bool &logado,
                        int64_t &id_usuario,
@@ -323,8 +291,10 @@ static void configurar_sessao(std::unique_ptr<GerenciadorBancoDados> &banco,
 
         try {
             if (banco == nullptr) {
-                std::filesystem::path caminho_banco = obter_caminho_banco();
-                std::filesystem::create_directories(caminho_banco.parent_path());
+                std::filesystem::path caminho_banco = ModoHeadless::obter_caminho_banco_padrao();
+                if (!caminho_banco.parent_path().empty()) {
+                    std::filesystem::create_directories(caminho_banco.parent_path());
+                }
                 banco = std::make_unique<GerenciadorBancoDados>(caminho_banco.string());
             }
 
