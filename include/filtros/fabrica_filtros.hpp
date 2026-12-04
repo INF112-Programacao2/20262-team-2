@@ -14,6 +14,7 @@
 //  Volume(multiplicador)              Distorcao(drive, limite, reducao)       LimpaRuido(corte_grave, corte_agudo)
 //  RealceFrequencia(freq, ganho_db[, largura])    Eco(atraso_ms, repeticao)   GanhoCanal(esquerdo_db, direito_db)
 //  Normalizador(alvo, ganho_max_db)   EstereoMono()
+//  Cortador(inicio_ms[, fim_ms])  (no texto de get_parametros(), fim_ms pode ser a palavra "fim" = até o final do áudio)
 class FabricaFiltros {
     public:
         static constexpr uint32_t max_parametros = 4;

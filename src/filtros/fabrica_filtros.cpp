@@ -7,6 +7,7 @@
 #include "filtro_normalizador_volume.hpp"
 #include "filtro_realce_freq.hpp"
 #include "filtro_volume.hpp"
+#include "filtro_cortador.hpp"                    
 #include <stdexcept>
 
 //confere se o filtro recebeu a quantidade certa de números
@@ -60,6 +61,19 @@ static double ler_decimal(const std::string &texto) {
     return negativo ? -valor : valor;
 }
 
+
+//true se o texto for a palavra "fim" (aceita espaços nas pontas)
+//é como o FiltroCortador escreve, em get_parametros(), o "até o final do áudio" (fim_ms=fim)
+static bool e_a_palavra_fim(const std::string &texto) {
+    size_t ini = 0;
+    size_t fim = texto.size();
+    while (ini < fim && texto[ini] == ' ')
+        ini++;
+    while (fim > ini && texto[fim - 1] == ' ')
+        fim--;
+    return texto.compare(ini, fim - ini, "fim") == 0;
+}
+
 static bool e_letra(char c) {
     return (c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z');
 }
@@ -67,7 +81,7 @@ static bool e_letra(char c) {
 //lê um texto no formato "chave=valor,chave=valor" e guarda só os valores, na ordem em que aparecem
 //o valor de cada chave vai até a próxima vírgula que seja seguida de uma letra (começo da chave seguinte),
 //então "atraso_ms=300,5,repeticao=0,4" (com vírgula decimal) também é lido corretamente
-static uint32_t ler_numeros(const std::string &texto, double *saida, uint32_t maximo) {
+static uint32_t ler_numeros(const std::string &texto, double *saida, uint32_t maximo,bool aceita_fim) {
     uint32_t quantidade = 0;
     size_t pos = 0;
 
@@ -86,8 +100,14 @@ static uint32_t ler_numeros(const std::string &texto, double *saida, uint32_t ma
 
         if (quantidade >= maximo)
             throw std::invalid_argument("FabricaFiltros: parametros demais");
-        saida[quantidade++] = ler_decimal(texto.substr(inicio, fim - inicio));
+        
+        std::string valor_texto = texto.substr(inicio, fim - inicio);
+        if (aceita_fim && e_a_palavra_fim(valor_texto))
+            saida[quantidade++] = FiltroCortador::ate_o_fim;
+        else
+            saida[quantidade++] = ler_decimal(valor_texto);
         pos = fim;
+        
     }
     return quantidade;
 }
@@ -127,11 +147,16 @@ std::unique_ptr<FiltroAudio> FabricaFiltros::criar(const std::string &tipo, cons
         exigir(tipo, n, 0);
         return std::unique_ptr<FiltroAudio>(new FiltroEstereoMono());
     }
+    if (tipo == "Cortador") {
+    if (n == 1)   // só o início: corta até o final do áudio
+        return std::unique_ptr<FiltroAudio>(new FiltroCortador(p[0]));
+    exigir(tipo, n, 2);
+    return std::unique_ptr<FiltroAudio>(new FiltroCortador(p[0], p[1]));
+}
     throw std::invalid_argument("FabricaFiltros: filtro desconhecido: " + tipo);
 }
 
 std::unique_ptr<FiltroAudio> FabricaFiltros::criar(const std::string &tipo, const std::string &parametros_texto) {
     double valores[max_parametros];
-    uint32_t quantidade = ler_numeros(parametros_texto, valores, max_parametros);
+    uint32_t quantidade = ler_numeros(parametros_texto, valores, max_parametros, tipo == "Cortador");
     return criar(tipo, valores, quantidade);
-}
