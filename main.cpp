@@ -3,7 +3,7 @@
 //      ./processador_audio <entrada.wav> [saida.wav] -> processamento rápido direto
 
 #include <algorithm>
-#include<cctype>
+#include <cctype>
 #include <cstdint>
 #include <cstdlib>
 #include <filesystem>
@@ -11,7 +11,6 @@
 #include <memory>
 #include <string>
 #include <stdexcept>
-#include <vector>
 
 #include "cadeia_filtros.hpp"
 #include "fabrica_filtros.hpp"
@@ -169,10 +168,9 @@ static std::unique_ptr<FiltroAudio> escolher_filtro_interativo() {
               << "  6. Estereo para Mono\n"
               << "  7. Ganho por Canal (ganho esquerdo dB e direito dB)\n"
               << "  8. Normalizador de Volume (alvo e ganho maximo dB)\n"
-              << "  9. Cortador (inicio em ms e fim opcional em ms)\n"
               << "  0. Voltar\n";
 
-    int opcao = ler_opcao("Opcao: ", 0, 9);
+    int opcao = ler_opcao("Opcao: ", 0, 8);
     if (opcao == 0) {
         return nullptr;
     }
