@@ -34,3 +34,5 @@ clean:
 -include $(DEPS)
 
 .PHONY: all debug run clean
+# Comandos portateis: deps, gui, run-gui, demo, diagnostico
+-include tools/portatil.mk
