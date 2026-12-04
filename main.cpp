@@ -644,9 +644,21 @@ int main(int argc, char *argv[]) {
         return 0;
     }
 
-// 3. Com argumentos posicionais: mantém o atalho direto [entrada.wav] [saida.wav]
+// 3. Ajuda(indica como executar cada modo) ou argumentos inválidos
+    std::string primeiro_arg = argv[1];
+    if (primeiro_arg == "--help" || primeiro_arg == "-h") {
+        exibir_uso(argv[0]);
+        return 0;
+    }
+    if (argc > 3 || (!primeiro_arg.empty() && primeiro_arg[0] == '-')) {
+        std::cerr << "Argumentos invalidos.\n";
+        exibir_uso(argv[0]);
+        return 1;
+    }
+
+    // 4. Com argumentos posicionais: mantém o atalho direto [entrada.wav] [saida.wav]
     std::string entrada = argv[1];
-    std::string saida = (argc > 2) ? argv[2] : "data/saida/saida.wav";
+    std::string saida = (argc == 3) ? argv[2] : "data/saida/saida.wav";
 
     try {
         std::cout << "Carregando: " << entrada << std::endl;
