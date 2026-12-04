@@ -1,6 +1,7 @@
 // Uso: ./processador_audio                         -> modo interativo no terminal
 //      ./processador_audio --headless <script.txt> -> processamento em lote via script
 //      ./processador_audio <entrada.wav> [saida.wav] -> processamento rápido direto
+//      ./processador_audio --help                   -> indica como executar os modos
 
 #include <algorithm>
 #include <cctype>
