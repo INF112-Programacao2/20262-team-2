@@ -217,6 +217,61 @@ std::unique_ptr<FiltroAudio> escolher_filtro_interativo() {
     }
 }
 
+// Fluxo inicial de login, cadasdtro no SQLite ou entrada como visitante
+void configurar_sessao(std::unique_ptr<GerenciadorBancoDados> &banco,
+                       bool &logado,
+                       int64_t &id_usuario,
+                       std::string &nome_usuario) {
+    const std::string caminho_banco = "data/banco.db";
+
+    while (true) {
+        std::cout << "\n=== Acesso ao Sistema ===\n"
+                  << "  1. Fazer login\n"
+                  << "  2. Cadastrar novo usuario\n"
+                  << "  3. Entrar como visitante (sem salvar/carregar presets)\n"
+                  << "  0. Sair\n";
+
+        int op = ler_opcao("Opcao: ", 0, 3);
+        if (op == 0) {
+            std::exit(0);
+        }
+        if (op == 3) {
+            logado = false;
+            id_usuario = 0;
+            nome_usuario = "Visitante";
+            std::cout << "Entrando como visitante." << std::endl;
+            return;
+        }
+
+        try {
+            if (banco == nullptr) {
+                std::filesystem::create_directories("data");
+                banco = std::make_unique<GerenciadorBancoDados>(caminho_banco);
+            }
+
+            std::string usuario = ler_linha("Usuario: ");
+            std::string senha = ler_linha("Senha: ");
+
+            if (op == 1) {
+                id_usuario = banco->autenticar(usuario, senha);
+                logado = true;
+                nome_usuario = usuario;
+                std::cout << "Login realizado com sucesso! Bem-vindo, " << nome_usuario << "." << std::endl;
+                return;
+            } else {
+                id_usuario = banco->cadastrar_usuario(usuario, senha);
+                logado = true;
+                nome_usuario = usuario;
+                std::cout << "Usuario '" << nome_usuario << "' cadastrado e autenticado (id="
+                          << id_usuario << ")." << std::endl;
+                return;
+            }
+        } catch (const std::exception &e) {
+            std::cout << "Erro: " << e.what() << std::endl;
+        }
+    }
+}
+
 
 
 int main(int argc, char *argv[]) {
