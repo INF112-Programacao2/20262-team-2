@@ -44,21 +44,31 @@ void CortadorAudio::cortar(DadosAudio &audio) const {
         throw std::out_of_range("CortadorAudio: o inicio do corte esta alem da duracao do audio");
     }
 
-    const uint64_t frame_inicio = static_cast<uint64_t>(std::llround(pos_inicio));
+    const uint64_t frame_inicio = static_cast<uint64_t>(pos_inicio);
     uint64_t frame_fim = total_frames;
 
     if (fim_ms != ate_o_fim) {
         const double pos_fim = fim_ms * fs / 1000.0;
         if (pos_fim < static_cast<double>(total_frames)) {
-            frame_fim = static_cast<uint64_t>(std::llround(pos_fim));
+            frame_fim = static_cast<uint64_t>(pos_fim);
+        
+        // se sobrou parte fracionaria, avanca 1 frame para nao cortar antes da hora
+            if (pos_fim > static_cast<double>(frame_fim)) {
+                frame_fim++;
+            }
+            if (frame_fim > total_frames) {
+                frame_fim = total_frames;
+           }
         }
     }
 
-
-    if (frame_inicio >= total_frames)
-        throw std::out_of_range("CortadorAudio: o inicio do corte esta alem da duracao do audio");
-    if (frame_fim <= frame_inicio)
+    if (frame_fim <= frame_inicio && frame_inicio < total_frames) {
+        frame_fim = frame_inicio + 1;
+    }
+    
+    if (frame_fim <= frame_inicio) {
         throw std::out_of_range("CortadorAudio: o trecho selecionado ficou vazio");
+    }
 
     //copia só o trecho escolhido para um vetor novo, sob medida
     const uint64_t novas_amostras = (frame_fim - frame_inicio) * canais;
