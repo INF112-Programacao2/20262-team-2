@@ -325,7 +325,7 @@ static void configurar_sessao(std::unique_ptr<GerenciadorBancoDados> &banco,
 
 static void executar_modo_interativo() {
     std::cout << "----------------------------------------\n"
-              << " *** PROCESSADOR DE AUDIO WAV (CLI) *** \n"
+              << " *** PROCESSADOR DE AUDIO WAV *** \n"
               << "----------------------------------------\n";
 
     std::unique_ptr<GerenciadorBancoDados> banco;
@@ -593,7 +593,7 @@ static void executar_modo_interativo() {
 
 static void exibir_uso(const char *programa) {
     std::cerr << "Uso:\n"
-              << "  " << programa << "                           (modo interativo)\n"
+              << "  " << programa << "                           (modo interativo no terminal)\n"
               << "  " << programa << " --headless <script.txt>   (processamento em lote)\n"
               << "  " << programa << " <entrada.wav> [saida.wav] (processamento direto)\n";
 }
