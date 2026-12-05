@@ -81,43 +81,68 @@ No **Windows**, os scripts utilizam **MSYS2 UCRT64** para manter compilador, Qt 
 
 ## ▶️ Como compilar e executar
 
-### 1. Baixar o projeto
+### 1. Baixar e extrair o projeto no GitHub
 
-1. No [repositório](https://github.com/INF112-Programacao2/20262-team-2), selecione a branch **`main`** e clique em **Code → Download ZIP**.
-2. Extraia o ZIP em uma pasta à sua escolha, como Downloads ou Área de Trabalho.
-3. Abra a pasta extraída que contém **`Makefile`**, **`executar-windows.cmd`**, **`executar.sh`** e **`gui/`**. Não tente executar o programa dentro do próprio ZIP.
+1. Acesse o [repositório do projeto](https://github.com/INF112-Programacao2/20262-team-2), verifique se a branch **`main`** está selecionada e clique em **Code → Download ZIP**.
+2. Extraia o arquivo `20262-team-2-main.zip` em uma pasta à sua escolha (por exemplo, `Downloads` ou `Área de Trabalho`).
+3. Abra a pasta extraída até encontrar a raiz do projeto — ela deve conter os arquivos **`Makefile`**, **`executar-windows.cmd`**, **`executar.sh`** e a pasta **`gui/`**.
+   - *Atenção:* ao extrair o ZIP no Windows, costuma ser criada uma pasta externa e outra interna com o mesmo nome (`20262-team-2-main\20262-team-2-main`). Entre na pasta interna onde está o `Makefile`. Não execute o programa diretamente de dentro do `.zip` sem extrair.
 
 **Não é necessário instalar Git, clonar o repositório ou mover o projeto para `C:\dev`.**
 
-### 2. Windows — execução automática (recomendado)
+---
+
+### 2. Como abrir o terminal e entrar na pasta do projeto
+
+Antes de rodar comandos manuais no terminal, navegue até a pasta raiz onde está o `Makefile`:
+
+* **No Linux ou Windows com Ubuntu (WSL):**
+  1. Abra o terminal do Ubuntu/Linux.
+  2. No WSL, o disco `C:` do Windows fica em `/mnt/c/` e usa barras normais (`/`). Use `cd` entre aspas (necessário se o caminho tiver espaços ou parênteses, como `(2)`):
+     ```bash
+     cd "/mnt/c/Users/SEU_USUARIO/Downloads/20262-team-2-main/20262-team-2-main"
+     ```
+     > **Dica rápida:** no Explorador de Arquivos do Windows, clique na barra de endereço da pasta do projeto, digite **`wsl`** e aperte **Enter** para abrir o terminal Ubuntu já dentro dela. Se não souber o caminho exato, procure com:
+     > ```bash
+     > find ~ /mnt/c/Users -maxdepth 5 -name "executar.sh" 2>/dev/null
+     > ```
+  3. Digite `ls` para confirmar que `Makefile`, `src` e `executar.sh` estão na pasta atual.
+
+* **No Windows (MSYS2 UCRT64):**
+  1. Abra o terminal **MSYS2 UCRT64** pelo menu Iniciar.
+  2. Digite `cd ` (com um espaço no final), arraste a pasta do projeto do Explorador de Arquivos para dentro do terminal e aperte **Enter** — ou digite o caminho usando `/c/`:
+     ```bash
+     cd "/c/Users/SEU_USUARIO/Downloads/20262-team-2-main/20262-team-2-main"
+     ```
+
+---
+
+### 3. Opção A — Execução automática pelos scripts (recomendado)
+
+Os scripts `executar-windows.cmd` e `executar.sh` automatizam a verificação de dependências, a compilação e a execução dos modos.
+
+#### No Windows (`executar-windows.cmd`)
 
 1. Dê **dois cliques em `executar-windows.cmd`** dentro da pasta extraída.
-2. O inicializador verifica se o **MSYS2** está instalado. Se estiver ausente, oferece a instalação; aceite as permissões solicitadas caso queira prosseguir.
-3. O script abre o ambiente **UCRT64**, identifica os pacotes que faltam e pede autorização antes de instalá-los.
-4. No menu **Na Escuta?**, escolha **1** para abrir a interface Qt, **2** para o terminal ou **3** para gerar um WAV de demonstração. A compilação correspondente ocorre automaticamente.
+2. O inicializador verifica se o **MSYS2** está instalado. Se estiver ausente, baixa e instala automaticamente (aceite as permissões solicitadas pelo Windows).
+3. O script abre o ambiente **UCRT64**, identifica os pacotes ausentes e pede autorização (`[S/n]`) antes de instalá-los.
+4. No menu **Na Escuta?**, escolha a opção desejada (1 para GUI, 2 para terminal, 3 para demonstração ou 4 para headless).
 
-O script pode ser executado **de qualquer pasta extraída**. Para evitar erros do Qt com caracteres especiais no caminho de compilação, ele prepara uma cópia de trabalho em `%PUBLIC%\NaEscuta-Portatil` (normalmente `C:\Users\Public\NaEscuta-Portatil`). Os WAVs gerados pela opção 3 ficam em `resultados/` dentro dessa pasta. Os arquivos da pasta extraída não precisam ser movidos manualmente.
+> Para evitar falhas do Qt/CMake em caminhos com acentos ou espaços no Windows, o script prepara uma cópia de compilação em `%PUBLIC%\NaEscuta-Portatil\fonte` (`C:\Users\Public\NaEscuta-Portatil\fonte`) e salva os WAVs de demonstração em `resultados/` dentro dessa mesma pasta.
+>
+> **Se a primeira instalação do MSYS2 apresentar conflito de atualização:** abra o atalho **MSYS2 UCRT64**, execute `pacman -Syu`, conclua a atualização e reinicie o terminal se solicitado. Depois abra novamente `executar-windows.cmd`.
 
-> **Se a primeira instalação do MSYS2 apresentar conflito de atualização:** abra o atalho **MSYS2 UCRT64**, execute `pacman -Syu`, conclua a atualização e reinicie o terminal se solicitado. Depois execute novamente `executar-windows.cmd`. O teste requer conexão com a internet e pode exigir permissões do Windows.
+#### No Linux (`executar.sh`)
 
-### 3. Linux — execução automática
+1. Abra o terminal na raiz do projeto e execute:
+   ```bash
+   bash ./executar.sh
+   ```
+2. O script identifica o gerenciador de pacotes (`apt`, `dnf` ou `pacman`), pede autorização para instalar somente os pacotes ausentes e abre o menu interativo. No Linux, os WAVs de demonstração são salvos em `data/saida/`.
 
-1. Abra um terminal **na pasta extraída** que contém `executar.sh` e `Makefile`.
-2. Execute:
+#### Menu e atalhos diretos por linha de comando
 
-```bash
-bash ./executar.sh
-```
-
-3. O script verifica as dependências com `apt`, `dnf` ou `pacman`, solicita autorização para instalar somente as ausentes e apresenta o mesmo menu: **1** (GUI), **2** (terminal) e **3** (demonstração).
-
-A GUI precisa de uma sessão gráfica e dos plugins Qt adequados ao ambiente (X11/Wayland). No Linux, os WAVs de demonstração são salvos em `data/saida/` dentro da pasta do projeto.
-
-> **Validação:** o terminal, o processamento de demonstração e a interface foram testados no Windows/MSYS2 UCRT64. A instalação completa a partir de uma máquina Linux limpa ainda precisa ser validada.
-
-### 4. Menu e comandos disponíveis
-
-Ao executar `executar-windows.cmd` ou `bash ./executar.sh`:
+Ao abrir `executar-windows.cmd` ou `bash ./executar.sh`, aparece o menu:
 
 ```text
 1) Abrir interface grafica (Qt)
@@ -129,39 +154,109 @@ Ao executar `executar-windows.cmd` ou `bash ./executar.sh`:
 0) Sair
 ```
 
-Para executar uma ação diretamente, sem abrir o menu, use um terminal **MSYS2 UCRT64 no Windows** ou Bash no **Linux**, na raiz do projeto:
+Para pular o menu e executar uma ação diretamente pela raiz do projeto:
 
 | Comando | Função |
 | --- | --- |
 | `bash ./executar.sh --gui` | Compila a GUI com CMake/Ninja e abre a interface |
 | `bash ./executar.sh --cli` | Compila e abre o programa de terminal |
 | `bash ./executar.sh --demo` | Compila e exporta um WAV de demonstração |
-| `bash ./executar.sh --headless script.txt` | Executa os comandos do arquivo de lote indicado |
-| `bash ./executar.sh --deps` | Verifica e oferece instalar dependências da GUI e do terminal |
-| `bash ./executar.sh --check` | Exibe diagnóstico de ambiente e caminhos |
-| `bash ./executar.sh --build-cli` | Somente compila terminal/headless |
-| `bash ./executar.sh --build-gui` | Somente compila a interface Qt |
+| `bash ./executar.sh --headless script.txt` | Compila e executa o script `.txt` indicado |
+| `bash ./executar.sh --deps` | Verifica e instala todas as dependências (CLI + GUI) |
+| `bash ./executar.sh --check` | Exibe diagnóstico de compiladores e caminhos |
+| `bash ./executar.sh --build-cli` | Somente compila o terminal/headless |
+| `bash ./executar.sh --build-gui` | Somente compila a interface gráfica Qt |
 
-O `Makefile` original permanece disponível. Os alvos adicionais vêm de `tools/portatil.mk`: `make deps`, `make gui`, `make run-gui`, `make build-cli`, `make run-cli`, `make demo` e `make diagnostico`. **O comando `make` continua compilando somente o executável de terminal/headless.**
+---
 
-### 5. Compilação manual (alternativa)
+### 4. Opção B — Compilação e execução manual (todos os comandos)
 
-Com as dependências instaladas e o terminal na raiz do projeto, no **Linux**:
+Caso prefira rodar cada etapa manualmente no terminal sem usar os scripts de menu, siga os comandos abaixo conforme o seu sistema operacional.
 
-```bash
-# Terminal e headless
-make -j2
-./processador_audio
+#### 4.1. Linux (Ubuntu / Debian / WSL)
 
-# Interface gráfica
-cmake -S gui -B build-gui -G Ninja
-cmake --build build-gui --target gui --parallel 2
-./build-gui/gui
-```
+1. **Instalar as dependências** (compilador C++, `make`, SQLite3, CMake, Ninja e Qt 6):
+   ```bash
+   sudo apt-get update
+   sudo apt-get install -y build-essential libsqlite3-dev cmake ninja-build qt6-base-dev qt6-multimedia-dev
+   ```
+   *(Em outras distribuições: no **Fedora**, use `sudo dnf install -y gcc-c++ make sqlite-devel cmake ninja-build qt6-qtbase-devel qt6-qtmultimedia-devel`; no **Arch Linux**, use `sudo pacman -S --needed base-devel sqlite cmake ninja qt6-base qt6-multimedia`.)*
 
-No **Windows**, para evitar incompatibilidades entre diferentes instalações de MinGW, SQLite3 e Qt, utilize o `executar-windows.cmd` ou os comandos diretos pelo **MSYS2 UCRT64**. Não misture os ambientes **MINGW64** e **UCRT64**.
+2. **Compilar o executável de terminal e modo headless:**
+   ```bash
+   make
+   ```
+   *(Opcional: use `make -j2` para compilar dois arquivos simultaneamente e acelerar o processo. Ao final, é gerado o binário `./processador_audio`.)*
 
-**Problemas comuns:** se o script reclamar de arquivos ausentes, verifique se está na pasta que contém o `Makefile`; se a instalação de dependências falhar, confira internet, permissões e atualização do MSYS2; se a GUI não abrir no Linux, confira a sessão gráfica e os plugins Qt. O ZIP contém o código-fonte, não um aplicativo pré-compilado.
+3. **Compilar a interface gráfica Qt 6 (opcional):**
+   ```bash
+   cmake -S gui -B build-gui-portatil -G Ninja -DCMAKE_BUILD_TYPE=Release
+   cmake --build build-gui-portatil --target gui --parallel 2
+   ```
+
+4. **Preparar pasta de saída e converter áudio para WAV PCM 16-bit (se necessário):**
+   O programa exige arquivos `.wav` no padrão **PCM 16-bit**. Caso queira testar um arquivo salvo em 24-bit, float ou outro formato, converta-o antes com `ffmpeg`:
+   ```bash
+   mkdir -p data/saida
+   ffmpeg -y -i data/vento.wav -c:a pcm_s16le -ar 44100 -ac 2 data/vento_16bit.wav
+   ```
+
+5. **Executar o modo desejado:**
+   ```bash
+   ./processador_audio                                           # 1) Terminal interativo
+   ./processador_audio --headless teste_headless.txt             # 2) Modo headless (lote)
+   ./processador_audio data/tipoe2_limpo.wav data/saida/demo.wav # 3) Demonstração rápida
+   ./build-gui-portatil/gui                                      # 4) Interface gráfica Qt
+   ```
+
+#### 4.2. Windows (via terminal MSYS2 UCRT64)
+
+1. **Instalar o MSYS2** (no Prompt de Comando / CMD do Windows, apenas se não estiver instalado):
+   ```bat
+   winget install --id MSYS2.MSYS2 --exact --source winget --accept-source-agreements --accept-package-agreements
+   ```
+   *(Alternativa via PowerShell, caso o `winget` não esteja disponível:)*
+   ```bat
+   powershell -NoProfile -Command "Invoke-WebRequest -Uri '[https://repo.msys2.org/distrib/msys2-x86_64-latest.exe](https://repo.msys2.org/distrib/msys2-x86_64-latest.exe)' -OutFile '%TEMP%\naescuta-msys2-setup.exe'"
+   "%TEMP%\naescuta-msys2-setup.exe" in --confirm-command --accept-messages --root "C:\msys64"
+   ```
+
+2. **Atualizar a lista de pacotes e instalar as dependências** (dentro do terminal **MSYS2 UCRT64**):
+   ```bash
+   pacman -Sy --needed --noconfirm make mingw-w64-ucrt-x86_64-gcc mingw-w64-ucrt-x86_64-sqlite3 mingw-w64-ucrt-x86_64-cmake mingw-w64-ucrt-x86_64-ninja mingw-w64-ucrt-x86_64-qt6-base mingw-w64-ucrt-x86_64-qt6-multimedia
+   ```
+
+3. **Copiar os códigos-fonte para uma pasta sem espaços ou acentos** (evita erros do `moc`/CMake do Qt no Windows):
+   ```bash
+   mkdir -p /c/Users/Public/NaEscuta-Portatil/fonte /c/Users/Public/NaEscuta-Portatil/resultados
+   tar -C . --exclude='./.git' --exclude='./build*' --exclude='./data/saida' --exclude='*.o' --exclude='*.exe' --exclude='*.sqlite3*' -cf fontes.tar .
+   tar -C /c/Users/Public/NaEscuta-Portatil/fonte -xf fontes.tar
+   rm -f fontes.tar
+   cd /c/Users/Public/NaEscuta-Portatil/fonte
+   ```
+
+4. **Compilar o terminal/headless e a interface gráfica:**
+   ```bash
+   # Terminal e headless (gera processador_audio.exe)
+   make -j2 CXX=/ucrt64/bin/g++ EXTRA=-pipe
+
+   # Interface gráfica Qt 6 (opcional)
+   cmake -S gui -B /c/Users/Public/NaEscuta-Portatil/build-gui-ucrt64 -G Ninja -DCMAKE_BUILD_TYPE=Release -DCMAKE_PREFIX_PATH=C:/msys64/ucrt64 -DCMAKE_CXX_COMPILER=C:/msys64/ucrt64/bin/g++ -DCMAKE_CXX_FLAGS=-pipe
+   cmake --build /c/Users/Public/NaEscuta-Portatil/build-gui-ucrt64 --target gui --parallel 2
+   ```
+
+5. **Executar o modo desejado:**
+   ```bash
+   ./processador_audio.exe                                              # 1) Terminal interativo
+   ./processador_audio.exe --headless teste_headless.txt                # 2) Modo headless (lote)
+   ./processador_audio.exe data/tipoe2_limpo.wav ../resultados/demo.wav # 3) Demonstração rápida
+   /c/Users/Public/NaEscuta-Portatil/build-gui-ucrt64/gui.exe           # 4) Interface gráfica Qt
+   ```
+
+> **Observações e problemas comuns:**
+> - **Alvos extras do Makefile:** o comando `make` compila somente o executável de terminal/headless. Os alvos adicionais vêm de `tools/portatil.mk`: `make deps`, `make gui`, `make run-gui`, `make build-cli`, `make run-cli`, `make demo` e `make diagnostico`.
+> - **Não misture ambientes no Windows:** use sempre o terminal **MSYS2 UCRT64** (nunca `MINGW64` ou Git Bash) para evitar conflitos entre compiladores e bibliotecas do Qt.
+> - **Erros frequentes:** se o `make` não encontrar arquivos, confirme com `pwd` e `ls` se você está na pasta que contém o `Makefile`; se a GUI não abrir no Linux/WSL, verifique se há suporte gráfico (WSLg/X11/Wayland) ativo na sessão.
 
 ---
 
