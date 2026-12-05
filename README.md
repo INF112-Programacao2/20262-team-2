@@ -21,7 +21,7 @@ Processador digital de áudio para **carregar, processar e exportar arquivos WAV
 
 ## 📝 Sobre o projeto
 
-O sistema foi idealizado para **tratamento de áudio** em duas frentes: produção musical (efeitos criativos como distorção, eco, normalização e corte) e estudo de filtros que podem **realçar frequências da fala**, equilibrar os canais e atenuar ruído. Não constitui equipamento médico nem garante melhora de inteligibilidade em todos os áudios.
+O sistema foi idealizado para **tratamento de áudio** em duas frentes: produção musical (efeitos criativos como distorção, eco, normalização e corte) e acessibilidade auditiva que podem **realçar frequências da fala**, equilibrar os canais e atenuar ruído. Não constitui equipamento médico nem garante melhora de inteligibilidade em todos os áudios.
 
 ### Funcionalidades presentes no código
 
