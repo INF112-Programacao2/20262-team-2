@@ -1,0 +1,16 @@
+# ======================================================================
+# DEMO (opcional): o banco de dados PERSISTE entre execucoes
+#
+# Rode DEPOIS do demo_apresentacao.txt, em uma NOVA execucao do programa:
+#   ./processador_audio --headless scripts/demo_persistencia.txt
+#
+# Aqui o programa abre o MESMO arquivo de banco, faz login (a conta ja
+# existe) e usa o preset "melhora_fala" que foi salvo na execucao anterior.
+# ======================================================================
+banco data/saida/demo_apresentacao.db
+login apresentacao 1234
+listar_presets
+carregar data/teste.wav
+carregar_preset melhora_fala
+filtro cortador 0 10000
+exportar data/saida/demo_07_persistencia.wav sobrescrever

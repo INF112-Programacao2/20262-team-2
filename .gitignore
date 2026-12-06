@@ -50,3 +50,14 @@ Thumbs.db
 data/saida/build-gui/
 build-gui/
 build-gui/
+# Compilacao, binarios e bancos locais
+build/
+build-*/
+*.o
+*.exe
+processador_audio
+*.db
+*.sqlite3
+*.sqlite3-wal
+*.sqlite3-shm
+data/saida/

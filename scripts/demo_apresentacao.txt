@@ -1,0 +1,62 @@
+# ======================================================================
+# DEMO DE APRESENTACAO - Processador Digital de Audio (modo headless)
+#
+# Como rodar (na raiz do projeto):
+#   rm -f data/saida/demo_apresentacao.db
+#   ./processador_audio --headless scripts/demo_apresentacao.txt
+#
+# Linhas com # sao comentarios (o programa ignora).
+# Todos os resultados sao gravados em data/saida/ com o prefixo demo_
+# ======================================================================
+
+# ---------- 1. Banco de dados e conta de usuario ----------
+banco data/saida/demo_apresentacao.db
+cadastrar_usuario apresentacao 1234
+login apresentacao 1234
+
+# ---------- 2. Acessibilidade: limpar ruido e melhorar a fala ----------
+# Cadeia de 3 filtros: limpa-ruido -> realce de frequencia -> normalizador
+carregar data/03_voz_com_ruido.wav
+filtro limpa_ruido
+filtro realce_frec 2500 4
+filtro normalizador 0.9 30
+# a cadeia fica salva no banco como preset (antes de exportar)
+salvar_preset melhora_fala
+exportar data/saida/demo_01_fala_melhorada.wav sobrescrever
+
+# ---------- 3. Reaproveitar o preset em OUTRO audio ----------
+# O preset e lido do banco e a cadeia e recriada pela fabrica de filtros
+carregar data/cansadao.wav
+carregar_preset melhora_fala
+exportar data/saida/demo_02_preset_em_outro_audio.wav sobrescrever
+
+# ---------- 4. Acessibilidade em estereo ----------
+# 4a. Mais volume so no ouvido esquerdo (+6 dB), direito igual
+carregar data/tipoe2_limpo.wav
+filtro ganho_canal 6 0
+exportar data/saida/demo_03_ganho_canal_esquerdo.wav sobrescrever
+# 4b. Estereo para mono: o mesmo som sai nos dois lados
+carregar data/tipoe2_limpo.wav
+filtro estereo_mono
+exportar data/saida/demo_04_estereo_para_mono.wav sobrescrever
+
+# ---------- 5. Efeitos musicais encadeados ----------
+# distorcao -> eco -> volume
+carregar data/tipoe2_limpo.wav
+filtro distorcao 3 0.5 0.8
+filtro eco 300 0.4
+filtro volume 0.9
+exportar data/saida/demo_05_efeitos_musicais.wav sobrescrever
+
+# ---------- 6. Edicao: cortar um trecho (de 2 s a 8 s) ----------
+# O corte tambem pode ser salvo em preset
+carregar data/cansadao.wav
+filtro cortador 2000 8000
+filtro normalizador
+salvar_preset trecho_6s
+exportar data/saida/demo_06_corte_2s_a_8s.wav sobrescrever
+
+# ---------- 7. Gerenciar presets ----------
+listar_presets
+excluir_preset trecho_6s
+listar_presets
