@@ -226,8 +226,8 @@ executar_cli() {
 
 executar_demo() {
   compilar_cli
-  local wav="$ROOT/data/tipoe2_limpo.wav" saida
-  [[ -f "$wav" ]] || wav="$ROOT/data/teste.wav"
+  local wav="$ROOT/data/voz_ruido.wav" saida
+  [[ -f "$wav" ]] || wav="$ROOT/data/voz.wav"
   [[ -f "$wav" ]] || erro "Nao encontrei WAV de demonstracao em data/."
   saida="$RESULTADOS/demo_$(date +%Y%m%d_%H%M%S)_$$_${RANDOM}.wav"
   log "Processando demo..."
