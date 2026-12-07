@@ -37,14 +37,27 @@ private:
     uint32_t num_amostras;
 
 public:
-    //Construtor
+    
+    // Construtor da classe
+    // É chamado quando um objeto DadosAudio é criado
+    // Recebe:
+    // - cabecalho: referência constante ao cabeçalho WAV
+    // - audio: ponteiro inteligente que recebe a propriedade do vetor
+    // - num_amostras: quantidade de amostras do áudio
     DadosAudio(const CabecalhoWav &cabecalho, std::unique_ptr<int16_t[]> audio, uint32_t num_amostras);
 
-    //Destrutor (a liberação do vetor é feita pelo unique_ptr)
+    // Destrutor da classe
+    // É executado quando o objeto é destruído
+    // A memória do vetor de áudio é liberada automaticamente
+    // pelo unique_ptr, portanto não precisamos utilizar delete[]
     ~DadosAudio();
 
-    // Bloqueio de cópia para prevenir double-free
+    // Impede que objetos DadosAudio sejam copiados
+    // O = delete informa ao compilador que essa operação não pode ser utilizada
+    // Isso evita problemas porque unique_ptr não permite que dois objetos
+    // sejam proprietários do mesmo vetor de memória
     DadosAudio(const DadosAudio&) = delete;
+    // Também impede a atribuição de um objeto DadosAudio a outro
     DadosAudio& operator=(const DadosAudio&) = delete;
 
     // Getters de amostras
