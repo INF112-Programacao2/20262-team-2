@@ -12,15 +12,29 @@
 // Inclui o arquivo que contém a definição da estrutura CabecalhoWav
 #include "cabecalho_WAV.hpp"
 
-
-//Guarda o áudio em memória (RAM): metadados + amostras.
+// Classe responsável por armazenar os dados de um arquivo de áudio WAV
+// na memória RAM, incluindo seu cabeçalho e suas amostras de áudio
 class DadosAudio {
 private:
-    CabecalhoWav cabecalho;   // metadados (composição)
 
-    //int16_t = tipo de variável que armazena dados binários
-    std::unique_ptr<int16_t[]> audio;   //ponteiro inteligente pro vetor dinâmico
-    uint32_t num_amostras;       //quantidade de elementos do vetor
+    // Armazena o cabeçalho do arquivo WAV
+    // Contém os metadados do áudio, como número de canais,
+    // taxa de amostragem e quantidade de bits por amostra
+    // Como é um objeto de outra classe/estrutura, temos uma composição
+    CabecalhoWav cabecalho;
+
+    // int16_t é um tipo inteiro com sinal de 16 bits.
+    // É utilizado para armazenar o valor numérico de cada amostra de áudio.
+
+    // unique_ptr é um ponteiro inteligente que gerencia automaticamente
+    // a memória alocada dinamicamente.
+    // O [] indica que ele aponta para um vetor de elementos.
+    // Assim, audio armazena o endereço do vetor de amostras do áudio.
+    std::unique_ptr<int16_t[]> audio; 
+
+    // Armazena a quantidade de amostras existentes no vetor de áudio.
+    // uint32_t é um inteiro sem sinal de 32 bits.
+    uint32_t num_amostras;
 
 public:
     //Construtor
