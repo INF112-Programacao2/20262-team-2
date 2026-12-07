@@ -87,15 +87,34 @@ public:
     // para manter as informações do áudio consistentes
     void substituir_amostras(std::unique_ptr<int16_t[]> novas, uint32_t quantidade);
 
-    // Getters de cabeçalho
+
+    // Getters do cabeçalho WAV
+    // Retorna uma referência ao cabeçalho, permitindo consultar e modificar
+    // seus campos
     CabecalhoWav& get_cabecalho();
+
+    // Retorna uma referência constante ao cabeçalho
+    // Permite consultar seus campos, mas não modificá-los
     const CabecalhoWav& get_cabecalho() const;
 
-    // Getters e Setters dos metadados para os filtros DSP
+
+    // Getters e setters dos metadados utilizados pelos filtros DSP
+    // Retorna a quantidade de canais de áudio
+    // Exemplo: 1 para mono e 2 para estéreo
     uint16_t get_num_canais() const;
+
+    // Retorna a taxa de amostragem do áudio
+    // Representa quantas amostras são reproduzidas por segundo
     uint32_t get_sample_rate() const;
+
+    // Retorna a quantidade de bits utilizada para representar cada amostra
+    // Exemplo: 16 bits por amostra
     uint16_t get_bits_per_sample() const;
+
+    // Modifica a quantidade de canais do áudio
     void set_num_canais(uint16_t canais);
+
+    // Modifica a taxa de amostragem do áudio
     void set_sample_rate(uint32_t sample_rate);
 
 };
