@@ -60,13 +60,31 @@ public:
     // Também impede a atribuição de um objeto DadosAudio a outro
     DadosAudio& operator=(const DadosAudio&) = delete;
 
-    // Getters de amostras
+
+    // Getters das amostras de áudio
+    // Retorna um ponteiro para as amostras
+    // Permite acessar e modificar os valores do vetor
     int16_t* get_amostras();
+
+    // Retorna um ponteiro para as amostras sem permitir modificá-las
+    // O const depois dos parênteses indica que o método não modifica
+    // os atributos do próprio objeto
     const int16_t* get_amostras() const;
+
+    // Retorna um ponteiro para o vetor de áudio
+    // Permite acessar e modificar suas amostras
     int16_t* get_audio();
+
+    // Retorna a quantidade de amostras armazenadas no vetor
+    // O const indica que esse método não modifica o objeto
     uint32_t get_num_amostras() const;
 
-    //função que troca o vetor inteiro e atualiza o tamanho do bloco de dados no cabeçalhjo
+    // Substitui o vetor atual de amostras por um novo vetor
+    // Recebe:
+    // - novas: ponteiro inteligente que possui o novo vetor
+    // - quantidade: quantidade de amostras do novo vetor
+    // Também atualiza o tamanho do bloco de dados no cabeçalho WAV,
+    // para manter as informações do áudio consistentes
     void substituir_amostras(std::unique_ptr<int16_t[]> novas, uint32_t quantidade);
 
     // Getters de cabeçalho
