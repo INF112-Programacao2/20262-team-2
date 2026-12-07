@@ -1,8 +1,15 @@
 #ifndef DADOS_AUDIO_HPP
 #define DADOS_AUDIO_HPP
 
+// Biblioteca que fornece tipos inteiros com tamanho definido,
+// como int16_t (inteiro de 16 bits) e uint32_t (inteiro de 32 bits)
 #include <cstdint>
+
+// Biblioteca que fornece ponteiros inteligentes, como unique_ptr,
+// responsáveis por gerenciar automaticamente a memória dinâmica
 #include <memory>
+
+// Inclui o arquivo que contém a definição da estrutura CabecalhoWav
 #include "cabecalho_WAV.hpp"
 
 
