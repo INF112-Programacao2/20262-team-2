@@ -797,6 +797,7 @@ void InterfaceGrafica::carregar() {
     // um resultado antigo disponivel para processamento/exportacao.
     audioCarregado.reset();
     audioResultado.reset();
+    caminhoCarregado.clear();
     arquivoCarregado = false;
     audioProcessado = false;
     ondaOriginal->limpar();
@@ -836,6 +837,7 @@ void InterfaceGrafica::carregar() {
         reprodutor->definirOriginal(*novoAudio);
 #endif
         audioCarregado = std::move(novoAudio);
+        caminhoCarregado = caminho;
         // Novo arquivo: reinicia a seleção de recorte e usa a duração real do WAV.
         // Bloqueia sinais para não invalidar resultados enquanto atualiza o formulário.
         caixaCorte->blockSignals(true);
@@ -910,7 +912,7 @@ void InterfaceGrafica::exportar() {
     }
 
     // Saída igual à entrada = sobrescrever o original
-    QString entrada = limparCaminho(campoEntrada->text());
+    QString entrada = caminhoCarregado;   // arquivo carregado, nao o texto atual do campo
     bool mesmoArquivo = info.exists() && QFileInfo::exists(entrada)
         && QFileInfo(entrada).canonicalFilePath() == info.canonicalFilePath();
 
@@ -1632,7 +1634,7 @@ void InterfaceGrafica::aoProcessar() {
     QString mensagemErro;
     try {
         // O original fica intacto; a releitura interna prepara o novo resultado.
-        const QString entrada = limparCaminho(campoEntrada->text());
+        const QString entrada = caminhoCarregado;   // o mesmo arquivo que foi carregado e validado
         auto resultado = GerenciadorArquivoWav::carregar(entrada.toStdString());
         if (!resultado)
             throw std::runtime_error("Não foi possível ler o WAV original para reprocessar.");

@@ -130,6 +130,7 @@ private:
     std::unique_ptr<DadosAudio> audioCarregado;
     std::unique_ptr<DadosAudio> audioResultado;
     bool arquivoCarregado = false;
+    QString caminhoCarregado;   // arquivo realmente carregado (o campo de texto pode ser editado depois)
     bool ocupado = false;
     bool audioProcessado = false;
 };
