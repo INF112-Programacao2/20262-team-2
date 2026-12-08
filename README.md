@@ -244,8 +244,8 @@ Caso prefira rodar cada etapa manualmente no terminal sem usar os scripts de men
 5. **Executar o modo desejado:**
    ```bash
    ./processador_audio.exe                                              # 1) Terminal interativo
-   ./processador_audio.exe --headless teste_headless.txt                # 2) Modo headless (lote)
-   ./processador_audio.exe data/tipoe2_limpo.wav ../resultados/demo.wav # 3) Demonstração rápida
+   ./processador_audio --headless scripts_headless/demo_apresentacao.txt # 2) Modo headless (lote)
+   ./processador_audio data/voz_ruido.wav data/saida/demo.wav           # 3) Demonstração rápida
    /c/Users/Public/NaEscuta-Portatil/build-gui-ucrt64/gui.exe           # 4) Interface gráfica Qt
    ```
 
