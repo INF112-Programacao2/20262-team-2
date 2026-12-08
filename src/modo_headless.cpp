@@ -480,6 +480,7 @@ bool ModoHeadless::interpretar_linha(const std::string &linha, int num_linha) {
         // Executa filtro por filtro para contabilizar sucessos e falhas individualmente
         uint32_t qtd_filtros = cadeia.get_quantidade();
         int aplicados_neste_audio = 0;
+        bool filtro_falhou = false;
 
         for (uint32_t i = 0; i < qtd_filtros; ++i) {
             FiltroAudio *f = cadeia.get_filtro(i);
@@ -502,7 +503,18 @@ bool ModoHeadless::interpretar_linha(const std::string &linha, int num_linha) {
                           << ": falha ao aplicar o filtro '" << nome_atual
                           << "' -> " << e.what() << std::endl;
                 falhas++;
+                filtro_falhou = true;
+                break;   // nao continua a cadeia: o audio ficaria parcialmente processado
             }
+        }
+
+        // Se algum filtro falhou, nada e exportado (evita gravar um audio meio processado)
+        if (filtro_falhou) {
+            std::cerr << "Erro na linha " << num_linha
+                      << ": exportacao cancelada, pois a cadeia nao foi aplicada por completo." << std::endl;
+            cadeia.limpar();
+            nomes_filtros.clear();
+            return false;
         }
 
         // Grava o resultado no disco e reinicia a cadeia para o próximo comando do script
