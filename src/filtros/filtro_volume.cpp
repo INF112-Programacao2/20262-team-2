@@ -1,13 +1,14 @@
 #include "filtro_volume.hpp"
 #include "funcoes_auxiliares.hpp"
+#include <cmath>
 #include <cstdint>
 #include <stdexcept>
 
 //construtor
  FiltroVolume :: FiltroVolume (double multiplicador) 
 : multiplicador(multiplicador) {
-    if(multiplicador <0.0){
-        throw std::invalid_argument ("Fator de volume não pode ser negativo.");
+    if(!std::isfinite(multiplicador) || multiplicador < 0.0){
+        throw std::invalid_argument ("Fator de volume deve ser um numero finito e nao negativo.");
     }
 }
 

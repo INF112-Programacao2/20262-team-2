@@ -5,6 +5,7 @@
 
 #include <algorithm>
 #include <cctype>
+#include <cmath>
 #include <cstdint>
 #include <cstdlib>
 #include <filesystem>
@@ -63,7 +64,7 @@ static double ler_double(const std::string &prompt) {
         try {
             size_t pos = 0;
             double valor = std::stod(texto, &pos);
-            if (pos == texto.size()) {
+            if (pos == texto.size() && std::isfinite(valor)) {
                 return valor;
             }
         } catch (...) {
@@ -84,7 +85,7 @@ static double ler_double_opcional(const std::string &prompt, bool &informado) {
         try {
             size_t pos = 0;
             double valor = std::stod(texto, &pos);
-            if (pos == texto.size()) {
+            if (pos == texto.size() && std::isfinite(valor)) {
                 informado = true;
                 return valor;
             }
