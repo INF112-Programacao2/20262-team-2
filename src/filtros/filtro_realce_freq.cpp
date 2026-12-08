@@ -10,8 +10,8 @@ FiltroRealceFreq::FiltroRealceFreq(double frequencia_central, double ganho_db, d
 
     if (!(frequencia_central > 0.0) || !std::isfinite(frequencia_central))
         throw std::invalid_argument("FiltroRealceFreq: frequencia central deve ser maior que 0 Hz");
-    if (!(largura_faixa > 0.0) || !std::isfinite(largura_faixa))
-        throw std::invalid_argument("FiltroRealceFreq: largura deve ser maior que 0");
+    if (!(largura_faixa >= 0.001) || !std::isfinite(largura_faixa))
+        throw std::invalid_argument("FiltroRealceFreq: largura deve ser pelo menos 0.001");
     if (!(ganho_db >= -ganho_max_db && ganho_db <= ganho_max_db))
         throw std::invalid_argument("FiltroRealceFreq: ganho fora do intervalo permitido (-24 a +24 dB)");
 }

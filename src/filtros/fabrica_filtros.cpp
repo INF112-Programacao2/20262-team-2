@@ -8,6 +8,8 @@
 #include "filtro_realce_freq.hpp"
 #include "filtro_volume.hpp"
 #include "cortador_audio.hpp"                    
+#include <cmath>
+#include <cstdlib>
 #include <stdexcept>
 
 
@@ -55,25 +57,23 @@ static double ler_decimal(const std::string &texto) {
     while (i < n && texto[i] == ' ')
         i++; //espaços no começo
 
-    bool negativo = false;
+    std::string normalizado; //sinal + dígitos com '.' como separador, para o strtod converter sem perder precisão
     if (i < n && (texto[i] == '-' || texto[i] == '+')) {
-        negativo = (texto[i] == '-'); //se for negativo fica true
+        if (texto[i] == '-')
+            normalizado += '-';
         i++;
     }
 
-    double numero = 0.0;      //todos os dígitos juntos, sem o separador: "2500.50" vira 250050
-    double divisor = 1.0;     //10 elevado ao número de casas decimais: "2500.50" tem 2 casas, então 100
     uint32_t digitos = 0;
     bool viu_separador = false;
     for (; i < n; i++) {
         char c = texto[i];
         if (c >= '0' && c <= '9') {
-            numero = numero * 10.0 + (c - '0');
+            normalizado += c;
             digitos++;
-            if (viu_separador)
-                divisor *= 10.0;
         } else if ((c == '.' || c == ',') && !viu_separador) {
             viu_separador = true;
+            normalizado += '.';
         } else {
             break; //qualquer outra coisa (letra, segundo separador...) termina a leitura
         }
@@ -82,12 +82,14 @@ static double ler_decimal(const std::string &texto) {
     while (i < n && texto[i] == ' ')
         i++; //espaços no fim
 
-    //precisa ter pelo menos um dígito, ter lido o texto inteiro e não passar de 15 dígitos (limite em que o double é exato)
-    if (digitos == 0 || digitos > 15 || i != n)
+    //precisa ter pelo menos um dígito e ter lido o texto inteiro
+    if (digitos == 0 || i != n)
         throw std::invalid_argument("FabricaFiltros: parametro invalido: \"" + texto + "\"");
 
-    double valor = numero / divisor; //ex.: 250050 / 100 = 2500,5
-    return negativo ? -valor : valor;
+    double valor = std::strtod(normalizado.c_str(), nullptr);
+    if (!std::isfinite(valor)) //numero grande demais para um double
+        throw std::invalid_argument("FabricaFiltros: parametro invalido: \"" + texto + "\"");
+    return valor;
 }
 
 

@@ -11,6 +11,7 @@ class FiltroEco : public FiltroAudio {
 
     public:
         static constexpr double atraso_max_ms = 2000.0;
+        static constexpr double atraso_min_ms = 0.001;   // menor valor que sobrevive ao salvar em preset (6 casas decimais)
         static constexpr double repeticao_max = 0.95; //abaixo de 1.0 para o eco sempre diminuir até sumir
 
         //lança std::invalid_argument se algum parâmetro estiver fora dos intervalos acima

@@ -9,8 +9,8 @@ FiltroDistorcao::FiltroDistorcao (double drive, double limite, double reducao_vo
         if (!std::isfinite(drive) || drive < 1.0) {
             throw std::invalid_argument("FiltroDistorcao: Drive deve ser >= 1.0");
         }
-        if (!std::isfinite(limite) || limite <= 0.0 || limite > 1.0) {
-            throw std::invalid_argument("FiltroDistorcao: Limite deve estar no intervalo (0.0, 1.0]");
+        if (!std::isfinite(limite) || limite < 0.001 || limite > 1.0) {
+            throw std::invalid_argument("FiltroDistorcao: Limite deve estar no intervalo [0.001, 1.0]");
         }
         if (!std::isfinite(reducao_volume_saida) || reducao_volume_saida < 0.0 || reducao_volume_saida > 1.0) {
             throw std::invalid_argument("FiltroDistorcao: Reducao de volume de saida deve estar entre 0.0 e 1.0");
