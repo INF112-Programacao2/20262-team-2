@@ -381,6 +381,7 @@ bool ModoHeadless::interpretar_linha(const std::string &linha, int num_linha) {
 
         try {
             audio_atual = GerenciadorArquivoWav::carregar(caminho);
+            caminho_audio_atual = caminho;
             cadeia.limpar();
             nomes_filtros.clear();
             std::cout << "Arquivo carregado: " << caminho << std::endl;
@@ -388,6 +389,7 @@ bool ModoHeadless::interpretar_linha(const std::string &linha, int num_linha) {
         } catch (const std::exception &e) {
             std::cerr << "Erro na linha " << num_linha << ": " << e.what() << std::endl;
             audio_atual.reset();
+            caminho_audio_atual.clear();
             falhas++;
             return false;
         }
@@ -477,6 +479,16 @@ bool ModoHeadless::interpretar_linha(const std::string &linha, int num_linha) {
             return false;
         }
 
+        // Trabalha numa copia recem-lida do disco: exportacoes seguidas nao acumulam filtros
+        std::unique_ptr<DadosAudio> audio_saida;
+        try {
+            audio_saida = GerenciadorArquivoWav::carregar(caminho_audio_atual);
+        } catch (const std::exception &e) {
+            std::cerr << "Erro na linha " << num_linha << ": " << e.what() << std::endl;
+            falhas++;
+            return false;
+        }
+
         // Executa filtro por filtro para contabilizar sucessos e falhas individualmente
         uint32_t qtd_filtros = cadeia.get_quantidade();
         int aplicados_neste_audio = 0;
@@ -495,7 +507,7 @@ bool ModoHeadless::interpretar_linha(const std::string &linha, int num_linha) {
             }
 
             try {
-                f->processar(*audio_atual);
+                f->processar(*audio_saida);
                 sucessos++;
                 aplicados_neste_audio++;
             } catch (const std::exception &e) {
@@ -519,7 +531,7 @@ bool ModoHeadless::interpretar_linha(const std::string &linha, int num_linha) {
 
         // Grava o resultado no disco e reinicia a cadeia para o próximo comando do script
         try {
-            GerenciadorArquivoWav::exportar(caminho, *audio_atual, sobrescrever);
+            GerenciadorArquivoWav::exportar(caminho, *audio_saida, sobrescrever);
             cadeia.limpar();
             nomes_filtros.clear();
 

@@ -35,6 +35,7 @@ private:
     // Estado do áudio carregado e da cadeia de filtros montada para ele
     // (nomes_filtros mantém os nomes originais do script alinhados aos índices da cadeia)
     std::unique_ptr<DadosAudio> audio_atual;
+    std::string caminho_audio_atual;   // arquivo de origem: cada exportar parte de uma copia limpa
     CadeiaFiltros cadeia;
     std::vector<std::string> nomes_filtros;
 
