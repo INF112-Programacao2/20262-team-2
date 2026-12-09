@@ -1,3 +1,5 @@
+/// @file
+/// Montagem da tela e eventos.
 #include "interfacegrafica.hpp"
 #include "catalogo_filtros.hpp"
 #include "ponte_filtros.hpp"
@@ -68,6 +70,7 @@
 namespace {
 
 // Remove espaços e aspas nas pontas (o Windows põe aspas em "Copiar como caminho")
+/// Tira espaços e aspas do caminho.
 QString limparCaminho(QString caminho) {
     caminho = caminho.trimmed();
     if (caminho.size() >= 2 && caminho.startsWith('"') && caminho.endsWith('"'))
@@ -75,6 +78,7 @@ QString limparCaminho(QString caminho) {
     return caminho.trimmed();
 }
 
+/// Formata o tempo como mm:ss.
 QString textoTempo(qint64 ms) {
     const qint64 segundos = ms / 1000;
     return QString("%1:%2").arg(segundos / 60, 2, 10, QChar('0'))
@@ -82,6 +86,7 @@ QString textoTempo(qint64 ms) {
 }
 
 // Texto exibido na cadeia, derivado dos parâmetros salvos no item.
+/// Texto do filtro na lista.
 QString descricaoDoFiltro(const FiltroDef &f, const QVariantList &dados) {
     QStringList partes;
     for (int i = 0; i < f.parametros.size(); ++i) {
@@ -96,6 +101,7 @@ QString descricaoDoFiltro(const FiltroDef &f, const QVariantList &dados) {
 
 InterfaceGrafica::~InterfaceGrafica() = default;
 
+/// Cria os componentes e conecta os sinais.
 InterfaceGrafica::InterfaceGrafica(QWidget *parent) : QMainWindow(parent) {
     setWindowTitle("Na Escuta?");
     setWindowIcon(QIcon(":/na_escuta/logo.png"));
@@ -1352,6 +1358,7 @@ void InterfaceGrafica::salvarPreset() {
     }
 }
 
+/// Só altera a lista se o preset inteiro for válido.
 void InterfaceGrafica::carregarPreset() {
     if (!banco || usuarioId <= 0 || comboPresets->currentIndex() < 0 || ocupado) return;
     const QString nome = comboPresets->currentText();
@@ -1524,6 +1531,7 @@ void InterfaceGrafica::definirOcupado(bool ocupado) {
     atualizarEstado();
 }
 
+/// Relê o arquivo e processa, sem alterar o original.
 void InterfaceGrafica::aoProcessar() {
     if (ocupado) return;
     const int quantidade = listaCadeia->count();

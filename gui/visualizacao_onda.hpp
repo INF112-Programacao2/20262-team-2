@@ -1,4 +1,6 @@
 #pragma once
+/// @file
+/// Desenho da forma de onda.
 
 #include "dados_audio.hpp"
 
@@ -17,6 +19,7 @@
 #include <utility>
 
 // Visualizacao de amplitudes: apenas resume as amostras, sem alterar o audio.
+/// Desenha a onda e permite selecionar um trecho.
 class VisualizacaoOnda final : public QWidget {
 public:
     explicit VisualizacaoOnda(const QColor &cor, QWidget *parent = nullptr)
@@ -45,6 +48,7 @@ public:
         update();
     }
 
+    /// Trecho selecionado, de 0 a 1.
     void definirSelecao(double inicio, double fim) {
         inicioSelecao = std::clamp(inicio, 0.0, 1.0);
         fimSelecao = std::clamp(fim, inicioSelecao, 1.0);
@@ -56,6 +60,7 @@ public:
         quandoMoverSelecao = std::move(funcao);
     }
 
+    /// Resume as amostras para o desenho.
     void definirAudio(const DadosAudio &audio) {
         const int16_t *amostras = audio.get_amostras();
         const uint32_t total = audio.get_num_amostras();
@@ -210,6 +215,7 @@ private:
             std::clamp(fracao, 0.0, 1.0) * largura));
     }
 
+    /// Move a alça sem cruzar a outra.
     void moverAlca(int pixel, const QRect &area) {
         const int esquerda = area.left() + 5;
         const double largura = static_cast<double>(std::max(1, area.width() - 10));

@@ -1,4 +1,6 @@
 #pragma once
+/// @file
+/// Converte presets para a tela.
 // Adaptacao de presets do nucleo para os controles inteiros da GUI.
 // Nao altera FiltroAudio, a fabrica nem o banco de dados.
 #include "filtro_audio.hpp"
@@ -13,11 +15,13 @@
 
 namespace PresetConversaoGui {
 
+/// Filtro com os valores dos controles.
 struct FiltroVisual {
     std::string tipo;
     std::vector<int> parametros;
 };
 
+/// Lê o texto "chave=valor,...".
 inline std::map<std::string, double> lerParametros(const std::string &texto) {
     std::map<std::string, double> resultado;
     if (texto.empty()) return resultado;
@@ -40,12 +44,14 @@ inline std::map<std::string, double> lerParametros(const std::string &texto) {
     return resultado;
 }
 
+/// Busca um parâmetro obrigatório.
 inline double exigir(const std::map<std::string, double> &p, const std::string &nome) {
     auto it = p.find(nome);
     if (it == p.end()) throw std::invalid_argument("Preset sem parametro: " + nome);
     return it->second;
 }
 
+/// Converte para inteiro sem perder precisão.
 inline int inteiroExato(double valor) {
     if (!std::isfinite(valor) || std::abs(valor) > 1000000.0)
         throw std::invalid_argument("Parametro do preset fora do intervalo da interface.");
@@ -55,6 +61,7 @@ inline int inteiroExato(double valor) {
     return static_cast<int>(arredondado);
 }
 
+/// Converte o filtro do núcleo para a tela.
 inline FiltroVisual converter(const FiltroAudio &filtro) {
     const std::string tipo = filtro.get_tipo();
     const auto p = lerParametros(filtro.get_parametros());
