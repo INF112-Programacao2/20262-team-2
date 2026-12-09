@@ -1,4 +1,6 @@
 #pragma once
+/// @file
+/// Declaração da janela principal.
 #include <QMainWindow>
 #include <QString>
 #include <memory>
@@ -23,50 +25,75 @@ class QPushButton;
 class VisualizacaoOnda;
 class ReprodutorAudio;
 
+/// Janela principal do programa.
 class InterfaceGrafica : public QMainWindow {
     Q_OBJECT
 
 public:
+    /// Monta a tela e abre o banco.
     explicit InterfaceGrafica(QWidget *parent = nullptr);
     ~InterfaceGrafica() override;
 
 protected:
+    /// Aceita arrastar arquivos .wav.
     void dragEnterEvent(QDragEnterEvent *evento) override;
+    /// Carrega o .wav solto na janela.
     void dropEvent(QDropEvent *evento) override;
 
 private slots:
+    /// Escolhe o WAV de entrada.
     void escolherEntrada();
+    /// Escolhe o arquivo de saída.
     void escolherSaida();
+    /// Carrega e valida o WAV.
     void carregar();
+    /// Salva o áudio processado.
     void exportar();
 
+    /// Ajusta os sliders ao filtro escolhido.
     void aoMudarFiltro(int indice);
+    /// Adiciona o filtro à cadeia.
     void aoAdicionarFiltro();
+    /// Edita o filtro selecionado.
     void aoEditarFiltro();
+    /// Remove o filtro selecionado.
     void aoRemoverFiltro();
+    /// Limpa a cadeia.
     void aoLimparCadeia();
 
+    /// Aplica o recorte e os filtros.
     void aoProcessar();
 
 private:
     void atualizarValor(int i);
+    /// Move o filtro: -1 sobe, +1 desce.
     void moverFiltro(int delta);
     void atualizarBotoesCadeia();
+    /// Atualiza botões e rótulos.
     void atualizarEstado();
+    /// Trava a tela durante o processamento.
     void definirOcupado(bool ocupado);
+    /// Descarta o resultado antigo; retorna true se havia um.
     bool invalidarAudioAposAlterarCadeia();
     void atualizarMenuRecentes();
+    /// Guarda os 5 arquivos mais recentes.
     void registrarArquivoRecente(const QString &caminho);
     void atualizarProgressoReproducao();
     void atualizarControlesCorte();
+    /// Mostra na onda o intervalo digitado.
     void sincronizarOndaCorte();
+    /// Abre ou cria o banco SQLite.
     void iniciarBanco();
     void atualizarPainelPresets();
     void atualizarListaPresets();
+    /// Tela de login e cadastro.
     void entrarOuCadastrar();
     void sairDaConta();
+    /// Salva a cadeia como preset.
     void salvarPreset();
+    /// Troca a cadeia pelo preset escolhido.
     void carregarPreset();
+    /// Exclui o preset escolhido.
     void excluirPreset();
 
     // Arquivos

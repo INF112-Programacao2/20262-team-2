@@ -1,4 +1,6 @@
 #pragma once
+/// @file
+/// Remoção de trechos do áudio.
 
 #include "dados_audio.hpp"
 
@@ -13,6 +15,7 @@
 // Nenhuma mudança é feita nos algoritmos dos filtros ou no núcleo.
 namespace RecorteAudioGui {
 
+/// Remove um trecho (em ms) e junta o restante.
 inline void removerIntervalo(DadosAudio &audio, double inicioMs, double fimMs) {
     const uint32_t canais = audio.get_num_canais();
     const uint32_t taxa = audio.get_sample_rate();

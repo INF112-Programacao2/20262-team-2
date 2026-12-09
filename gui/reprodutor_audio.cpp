@@ -1,3 +1,5 @@
+/// @file
+/// Implementação do reprodutor.
 #include "reprodutor_audio.hpp"
 #include "dados_audio.hpp"
 

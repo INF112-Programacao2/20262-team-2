@@ -1,3 +1,5 @@
+/// @file
+/// Converte os valores da tela para os filtros.
 #include "ponte_filtros.hpp"
 #include "filtro_distorcao.hpp"
 #include "filtro_eco.hpp"
@@ -32,6 +34,7 @@ double decibelsParaMultiplicador(int decibels) {
 namespace {
 
 // Valor do parâmetro (posição 1 ou 2 no item); se faltar, usa o padrão do catálogo
+/// Valor do parâmetro ou o padrão.
 int valorDoItem(const QVariantList &dados, int posicao, const FiltroDef &def) {
     if (posicao < dados.size())
         return dados[posicao].toInt();

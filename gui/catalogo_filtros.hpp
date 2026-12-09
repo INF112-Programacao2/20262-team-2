@@ -1,4 +1,6 @@
 #pragma once
+/// @file
+/// Catálogo de filtros da interface.
 #include <QString>
 #include <QVector>
 
@@ -7,6 +9,7 @@
 // e são criados em ponte_filtros.cpp.
 
 // Identifica cada filtro da tela (usado para ligar ao filtro real do núcleo)
+/// Filtros disponíveis na tela.
 enum class TipoFiltro {
     Volume,
     Distorcao,
@@ -18,6 +21,7 @@ enum class TipoFiltro {
     EstereoParaMono,
 };
 
+/// Parâmetro: nome, faixa, padrão e unidade.
 struct ParametroDef {
     QString nome;
     int min;
@@ -26,12 +30,14 @@ struct ParametroDef {
     QString unidade;
 };
 
+/// Filtro e seus parâmetros.
 struct FiltroDef {
     QString nome;
     TipoFiltro tipo;
     QVector<ParametroDef> parametros;   // no máximo 2 (a tela tem 2 sliders)
 };
 
+/// Lista de filtros da tela.
 inline const QVector<FiltroDef> &catalogoFiltros() {
     static const QVector<FiltroDef> filtros = {
         {"Ganho de volume", TipoFiltro::Volume,
