@@ -69,8 +69,7 @@
 
 namespace {
 
-// Remove espaços e aspas nas pontas (o Windows põe aspas em "Copiar como caminho")
-/// Tira espaços e aspas do caminho.
+/// Remove espaços e aspas externos de caminhos copiados no Windows.
 QString limparCaminho(QString caminho) {
     caminho = caminho.trimmed();
     if (caminho.size() >= 2 && caminho.startsWith('"') && caminho.endsWith('"'))
@@ -514,8 +513,8 @@ InterfaceGrafica::InterfaceGrafica(QWidget *parent) : QMainWindow(parent) {
     layoutFinalizacao->setSpacing(6);
     botaoProcessar = new QPushButton("Processar áudio", grupoFinalizacao);
     botaoProcessar->setObjectName("botaoPrimario");
-    // Recorte é uma ferramenta de edição do núcleo, não um FiltroAudio.
-    // Fica fora da CadeiaFiltros e é aplicado ANTES dos filtros selecionados.
+    // O recorte é uma etapa de edição, separada da CadeiaFiltros.
+    // Quando ativado, é aplicado antes dos filtros escolhidos.
     QGroupBox *grupoCorte = new QGroupBox("Recortar trecho (opcional)", grupoFinalizacao);
     QVBoxLayout *layoutCorte = new QVBoxLayout(grupoCorte);
     caixaCorte = new QCheckBox("Ativar recorte de áudio", grupoCorte);

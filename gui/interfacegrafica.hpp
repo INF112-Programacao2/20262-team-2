@@ -25,7 +25,8 @@ class QPushButton;
 class VisualizacaoOnda;
 class ReprodutorAudio;
 
-/// Janela principal do programa.
+/// Janela principal da aplicação.
+/// Coordena os arquivos WAV, a cadeia de filtros, a reprodução e os presets.
 class InterfaceGrafica : public QMainWindow {
     Q_OBJECT
 

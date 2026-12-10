@@ -13,9 +13,8 @@ class DadosAudio;
 class QAudioSink;
 class QBuffer;
 
-// A GUI mantém uma cópia PCM do original, pois o núcleo processa DadosAudio
-// in-place. O áudio processado é reproduzido diretamente das amostras atuais.
-/// Toca o áudio original e o processado.
+/// Reproduz o áudio original e o resultado do processamento.
+/// Guarda uma cópia PCM do original, já que os filtros alteram as amostras.
 class ReprodutorAudio final : public QObject {
 public:
     explicit ReprodutorAudio(QObject *parent = nullptr);
@@ -32,7 +31,7 @@ public:
     void pausar();
     void continuar();
     bool tocarOriginal(QString &erro);
-    /// Toca sem copiar: o áudio precisa continuar existindo.
+    /// Usa as amostras processadas sem copiá-las; o áudio deve continuar válido.
     bool tocarProcessado(const DadosAudio &audio, QString &erro);
     qint64 duracaoMs() const;
     qint64 posicaoMs() const;

@@ -11,11 +11,10 @@
 #include <stdexcept>
 #include <utility>
 
-// Operação auxiliar da GUI: junta as amostras antes e depois do intervalo.
-// Nenhuma mudança é feita nos algoritmos dos filtros ou no núcleo.
+// O recorte remove um intervalo e mantém as amostras restantes na ordem original.
 namespace RecorteAudioGui {
 
-/// Remove um trecho (em ms) e junta o restante.
+/// Remove o intervalo indicado em milissegundos e une as partes restantes.
 inline void removerIntervalo(DadosAudio &audio, double inicioMs, double fimMs) {
     const uint32_t canais = audio.get_num_canais();
     const uint32_t taxa = audio.get_sample_rate();
@@ -40,7 +39,7 @@ inline void removerIntervalo(DadosAudio &audio, double inicioMs, double fimMs) {
     if (primeiro == 0 && ultimo == totalFrames)
         throw std::invalid_argument("Recorte: não é possível remover o áudio inteiro.");
 
-    // Mantém a intercalacao de canais (L R L R...) e atualiza o cabeçalho pelo TAD.
+    // Copia quadros completos para manter a ordem dos canais em áudio estéreo.
     const uint32_t novasAmostras = static_cast<uint32_t>(
         (totalFrames - (ultimo - primeiro)) * canais);
     auto destino = std::make_unique<int16_t[]>(novasAmostras);

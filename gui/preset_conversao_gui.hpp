@@ -1,8 +1,6 @@
 #pragma once
 /// @file
-/// Converte presets para a tela.
-// Adaptacao de presets do nucleo para os controles inteiros da GUI.
-// Nao altera FiltroAudio, a fabrica nem o banco de dados.
+/// Adapta os parâmetros dos filtros salvos aos controles da interface.
 #include "filtro_audio.hpp"
 #include <cmath>
 #include <algorithm>
@@ -51,7 +49,7 @@ inline double exigir(const std::map<std::string, double> &p, const std::string &
     return it->second;
 }
 
-/// Converte para inteiro sem perder precisão.
+/// Aceita somente valores que possam ser representados pelos controles inteiros.
 inline int inteiroExato(double valor) {
     if (!std::isfinite(valor) || std::abs(valor) > 1000000.0)
         throw std::invalid_argument("Parametro do preset fora do intervalo da interface.");
@@ -61,7 +59,8 @@ inline int inteiroExato(double valor) {
     return static_cast<int>(arredondado);
 }
 
-/// Converte o filtro do núcleo para a tela.
+/// Converte um filtro em valores de controles da GUI.
+/// Rejeita tipos e parâmetros que a interface não consegue representar.
 inline FiltroVisual converter(const FiltroAudio &filtro) {
     const std::string tipo = filtro.get_tipo();
     const auto p = lerParametros(filtro.get_parametros());
