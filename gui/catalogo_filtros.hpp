@@ -4,12 +4,10 @@
 #include <QString>
 #include <QVector>
 
-// Catálogo dos filtros que a interface oferece (nome + parâmetros ajustáveis).
-// É só a descrição para a tela: os filtros de verdade (FiltroAudio) ficam no núcleo do projeto
-// e são criados em ponte_filtros.cpp.
+// O catálogo define o nome e os controles de cada filtro exibido na tela.
+// Os objetos FiltroAudio são criados em ponte_filtros.cpp.
 
-// Identifica cada filtro da tela (usado para ligar ao filtro real do núcleo)
-/// Filtros disponíveis na tela.
+/// Identifica os filtros que podem ser escolhidos na interface.
 enum class TipoFiltro {
     Volume,
     Distorcao,

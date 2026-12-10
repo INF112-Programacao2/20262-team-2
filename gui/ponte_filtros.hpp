@@ -11,18 +11,15 @@
 #include "cadeia_filtros.hpp"
 #include "filtro_audio.hpp"
 
-// Ponte entre a tela e o núcleo do projeto: transforma a lista de filtros da interface
-// na CadeiaFiltros real (classes do grupo).
+// Converte os filtros escolhidos na tela em objetos do núcleo de áudio.
 
 // Mesmo limite de CadeiaFiltros::capacidade_max_filtros (constante privada do núcleo)
 constexpr int LIMITE_FILTROS_CADEIA = 64;
 
-// true se já existe a classe do filtro no núcleo
-/// O filtro existe no núcleo?
+/// Verifica se existe uma implementação do filtro no núcleo.
 bool filtroDisponivel(TipoFiltro tipo);
 
-// O FiltroVolume recebe um multiplicador (1.0 = sem mudança) e a tela usa dB
-/// Converte dB em multiplicador.
+/// Converte os dB da interface para o multiplicador usado por FiltroVolume.
 double decibelsParaMultiplicador(int decibels);
 
 /// Cadeia pronta, filtros ignorados e erro.
@@ -33,6 +30,5 @@ struct CadeiaMontada {
     QString erro;            // preenchido se algo impediu a montagem
 };
 
-// Cada item é o que a lista da tela guarda: [índice no catálogo, valor1, valor2...]
-/// Cria a cadeia a partir da lista da tela.
+/// Monta a cadeia usando o índice do catálogo e os parâmetros de cada item.
 CadeiaMontada montarCadeia(const QList<QVariantList> &itens);

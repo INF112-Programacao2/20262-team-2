@@ -18,8 +18,8 @@
 #include <functional>
 #include <utility>
 
-// Visualizacao de amplitudes: apenas resume as amostras, sem alterar o audio.
-/// Desenha a onda e permite selecionar um trecho.
+/// Mostra a forma de onda e permite selecionar um intervalo para recorte.
+/// Usa um resumo das amplitudes sem modificar o áudio original.
 class VisualizacaoOnda final : public QWidget {
 public:
     explicit VisualizacaoOnda(const QColor &cor, QWidget *parent = nullptr)
@@ -60,7 +60,7 @@ public:
         quandoMoverSelecao = std::move(funcao);
     }
 
-    /// Resume as amostras para o desenho.
+    /// Calcula as faixas de amplitude utilizadas no desenho da onda.
     void definirAudio(const DadosAudio &audio) {
         const int16_t *amostras = audio.get_amostras();
         const uint32_t total = audio.get_num_amostras();
@@ -69,7 +69,7 @@ public:
             return;
         }
 
-        // Ate 768 trechos representam toda a duracao sem guardar o WAV na GUI.
+        // Agrupa as amostras em até 768 faixas para simplificar o desenho da onda.
         const uint32_t quantidade = std::min<uint32_t>(768, total);
         QVector<Faixa> resumo(static_cast<qsizetype>(quantidade));
         for (uint32_t i = 0; i < total; ++i) {
